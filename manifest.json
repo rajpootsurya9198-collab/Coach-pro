@@ -1,0 +1,29 @@
+{
+  "name": "CoachingPro — Centre Manager",
+  "short_name": "CoachingPro",
+  "description": "Manage coaching centre batches, students, fees, receipts, attendance, homework, tests, enquiries & parent updates.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF7EE",
+  "theme_color": "#1F3D33",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/icon-512x512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
