@@ -1,5 +1,5 @@
 /* ============================================================
-   COACHINGPRO v2 — All Interactive Modals
+   COACHINGPRO v3 — Interactive Modals (Modern Clean SaaS UI)
    ============================================================ */
 
 function modalWrap(title, bodyHtml, wide = false) {
@@ -7,7 +7,7 @@ function modalWrap(title, bodyHtml, wide = false) {
     <div class="modal ${wide ? 'wide' : ''}">
       <div class="modal-head">
         <h2>${esc(title)}</h2>
-        <button type="button" class="modal-close" id="closeModal" aria-label="Close modal">×</button>
+        <button type="button" class="modal-close" id="closeModal" aria-label="Close modal">${ic('x', 16)}</button>
       </div>
       ${bodyHtml}
     </div>
@@ -111,7 +111,7 @@ function modalStudent(editing) {
             ${durations.map((m) => `<span class="pill ${editing && Number(editing.durationMonths) === m ? 'selected' : ''}" data-dur="${m}">${m} mo</span>`).join('')}
           </div>
         </div>
-        ${!isEdit ? `<div class="field-row-3" style="background:var(--paper-dim);padding:10px 10px 0;border-radius:10px;margin-bottom:14px;">
+        ${!isEdit ? `<div class="field-row-3" style="background:var(--bg);border:1px solid var(--border);padding:12px 12px 0;border-radius:10px;margin-bottom:14px;">
           <div class="field"><label>Initial Paid Now (${esc(currency())})</label><input id="sInitPaid" type="number" min="0" placeholder="0 = pending"/></div>
           <div class="field"><label>Payment Date</label><input id="sPayDate" type="date" value="${todayStr()}"/></div>
           <div class="field"><label>Mode</label><select id="sPayMode">${PAYMENT_MODES.map((m) => `<option value="${m}">${m}</option>`).join('')}</select></div>
@@ -156,7 +156,7 @@ function modalStudentProfile(id) {
   if (teacher && ui.profileTab === 'payments') ui.profileTab = 'overview';
 
   return modalWrap(s.name, `
-    <div style="display:flex;align-items:center;gap:12px;margin-top:-8px;margin-bottom:14px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-top:-8px;margin-bottom:16px;">
       <div class="avatar lg">${esc((s.name[0] || 'S').toUpperCase())}</div>
       <div>
         <div style="font-size:13px;color:var(--ink-soft);">
@@ -175,33 +175,33 @@ function modalStudentProfile(id) {
 
     ${ui.profileTab === 'overview' ? `
       <div class="grid grid-3 section-gap">
-        <div class="stat-card" style="padding:12px 14px;"><div class="stripe stripe-sage"></div><div class="label" style="font-size:10px;">Present</div><div class="value" style="font-size:21px;">${att.present}</div></div>
-        <div class="stat-card" style="padding:12px 14px;"><div class="stripe stripe-rust"></div><div class="label" style="font-size:10px;">Absent</div><div class="value" style="font-size:21px;">${att.absent}</div></div>
-        <div class="stat-card" style="padding:12px 14px;"><div class="stripe stripe-amber"></div><div class="label" style="font-size:10px;">Attendance</div><div class="value" style="font-size:21px;">${att.pct}%</div></div>
+        ${statCard('Present', att.present, '', 'check', 'success')}
+        ${statCard('Absent', att.absent, '', 'x', 'danger')}
+        ${statCard('Attendance', `${att.pct}%`, '', 'checkSquare', '')}
       </div>
       <div style="margin-bottom:14px;">
-        <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin-bottom:6px;">Last 30 Days</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:7px;">Last 30 Days</div>
         <div class="strip">${strip30.map((x) => `<div class="dot ${x.cls}" title="${esc(x.title)}"></div>`).join('')}</div>
       </div>
-      ${!teacher ? `<div class="list-row" style="margin-bottom:14px;">
-        <div><div class="submeta">Fee Status</div><div style="margin-top:4px;"><span class="stamp ${f.status === 'paid' ? 'stamp-paid' : f.status === 'partial' ? 'stamp-partial' : 'stamp-unpaid'}">${f.status}</span> ${s.deadlineDate ? `<span style="font-size:12px;color:var(--ink-soft);margin-left:6px;">${f.expired ? 'was due' : 'valid till'} ${fmtDate(s.deadlineDate)}</span>` : ''}</div></div>
-        <div style="text-align:right;"><div class="submeta">Balance Due</div><div class="mono" style="font-size:17px;font-weight:700;color:${f.balance > 0 ? 'var(--rust)' : 'var(--sage)'};">${fmtMoney(f.balance)}</div></div>
+      ${!teacher ? `<div class="list-row" style="margin-bottom:16px;background:var(--bg);">
+        <div><div class="submeta">Fee Status</div><div style="margin-top:4px;"><span class="stamp ${f.status === 'paid' ? 'stamp-paid' : f.status === 'partial' ? 'stamp-partial' : 'stamp-unpaid'}">${f.status}</span> ${s.deadlineDate ? `<span style="font-size:12px;color:var(--ink-muted);margin-left:6px;">${f.expired ? 'was due' : 'valid till'} ${fmtDate(s.deadlineDate)}</span>` : ''}</div></div>
+        <div style="text-align:right;"><div class="submeta">Balance Due</div><div class="mono" style="font-size:17px;font-weight:600;color:${f.balance > 0 ? 'var(--danger)' : 'var(--success)'};">${fmtMoney(f.balance)}</div></div>
       </div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${!teacher ? `<button class="btn btn-amber btn-sm" data-recordpay="${s.id}">₹ Record Payment</button>` : ''}
-        <button class="btn btn-wa btn-sm" data-wa-student="${s.id}">◈ WhatsApp Reminder</button>
-        <button class="btn btn-ghost btn-sm" data-editstudent="${s.id}">✎ Edit Details</button>
+        ${!teacher ? `<button class="btn btn-primary btn-sm" data-recordpay="${s.id}">${ic('wallet', 14)} Record Payment</button>` : ''}
+        <button class="btn btn-wa btn-sm" data-wa-student="${s.id}">${ic('wa', 14)} WhatsApp Reminder</button>
+        <button class="btn btn-ghost btn-sm" data-editstudent="${s.id}">${ic('edit', 14)} Edit Details</button>
       </div>
     ` : ''}
 
     ${ui.profileTab === 'payments' && !teacher ? `
       <div class="grid grid-3 section-gap">
-        <div class="stat-card" style="padding:11px 13px;"><div class="stripe stripe-board"></div><div class="label" style="font-size:10px;">Net Fee</div><div class="value" style="font-size:18px;">${fmtMoney(f.netFee)}</div></div>
-        <div class="stat-card" style="padding:11px 13px;"><div class="stripe stripe-sage"></div><div class="label" style="font-size:10px;">Paid</div><div class="value" style="font-size:18px;">${fmtMoney(f.totalPaid)}</div></div>
-        <div class="stat-card" style="padding:11px 13px;"><div class="stripe ${f.balance > 0 ? 'stripe-rust' : 'stripe-sage'}"></div><div class="label" style="font-size:10px;">Balance</div><div class="value" style="font-size:18px;">${fmtMoney(f.balance)}</div></div>
+        ${statCard('Net Fee', fmtMoney(f.netFee), '', 'wallet', 'slate')}
+        ${statCard('Paid', fmtMoney(f.totalPaid), '', 'check', 'success')}
+        ${statCard('Balance', fmtMoney(f.balance), '', 'receipt', f.balance > 0 ? 'danger' : 'success')}
       </div>
       <div style="margin-bottom:12px;">
-        <button class="btn btn-amber btn-sm" data-recordpay="${s.id}">+ Record Payment / Installment</button>
+        <button class="btn btn-primary btn-sm" data-recordpay="${s.id}">${ic('plus', 14)} Record Payment / Installment</button>
       </div>
       ${f.payments.length ? f.payments.map((p) => `<div class="list-row">
         <div>
@@ -212,16 +212,16 @@ function modalStudentProfile(id) {
           <button class="btn btn-ghost btn-xs" data-openreceipt="${s.id}:${p.id}">PDF Receipt</button>
           <button class="btn btn-rust btn-xs" data-delpayment="${s.id}:${p.id}">Void</button>
         </div>
-      </div>`).join('') : emptyState('₹', 'No payments recorded yet', 'Record full or partial installments to build a payment ledger.')}
+      </div>`).join('') : emptyState(ic('receipt', 24), 'No payments recorded yet', 'Record full or partial installments to build a payment ledger.')}
     ` : ''}
 
     ${ui.profileTab === 'tests' ? `
-      <div class="card section-gap" style="padding:14px;">
-        <div class="card-title" style="font-size:14.5px;margin-bottom:8px;">Score Trend Across Tests</div>
+      <div class="card section-gap" style="padding:14px;box-shadow:none;">
+        <div class="card-title" style="font-size:14px;margin-bottom:8px;">Score Trend Across Tests</div>
         ${renderScoreTrendChart(hist)}
       </div>
       ${weakRec.length ? `<div class="section-gap">
-        <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--rust);margin-bottom:6px;">Recurring Weak Topics</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--danger);margin-bottom:6px;">Recurring Weak Topics</div>
         <div class="pill-group">${weakRec.map((w) => `<span class="pill-chip rust">${esc(w.topic)} · ${w.hits}× (${w.avgPct}%)</span>`).join('')}</div>
       </div>` : ''}
       ${hist.slice().reverse().map((h) => `<div class="list-row">
@@ -231,15 +231,15 @@ function modalStudentProfile(id) {
     ` : ''}
 
     ${ui.profileTab === 'portal' ? `
-      <p style="font-size:13px;color:var(--ink-soft);margin-top:0;">Share this read-only snapshot link with parents — it works <strong>without a backend</strong> by encoding only this student's summary (attendance, fees, test scores, weak topics &amp; homework) into the URL. Send a new link whenever you want to refresh their snapshot.</p>
+      <p style="font-size:13px;color:var(--ink-soft);margin-top:0;">Share this read-only snapshot link with parents — it works <strong>without a backend</strong> by encoding only this student's summary into the URL.</p>
       <div class="field">
         <label>Shareable Parent Link</label>
         <textarea id="portalLinkText" readonly rows="3" style="font-family:'JetBrains Mono',monospace;font-size:11.5px;">${esc(portalUrl)}</textarea>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" id="copyPortalLink">Copy Link</button>
+        <button class="btn btn-primary btn-sm" id="copyPortalLink">${ic('copy', 14)} Copy Link</button>
         <a class="btn btn-ghost btn-sm" href="${esc(portalUrl)}" target="_blank" rel="noopener">Open Preview</a>
-        ${s.parentWhatsapp ? `<a class="btn btn-wa btn-sm" href="${waLink(s.parentWhatsapp, 'Hello ' + (s.parentName || 'Parent') + ', view ' + s.name + "'s progress report, attendance & fee summary here:\n" + portalUrl)}" target="_blank" rel="noopener">Send via WhatsApp</a>` : ''}
+        ${s.parentWhatsapp ? `<a class="btn btn-wa btn-sm" href="${waLink(s.parentWhatsapp, 'Hello ' + (s.parentName || 'Parent') + ', view ' + s.name + "'s progress report, attendance & fee summary here:\n" + portalUrl)}" target="_blank" rel="noopener">${ic('wa', 14)} Send via WhatsApp</a>` : ''}
       </div>
     ` : ''}
   `, true);
@@ -257,9 +257,9 @@ function modalRecordPayment(studentId) {
 
   return modalWrap(`Record Payment — ${s.name}`, `
     <div class="grid grid-3 section-gap">
-      <div class="stat-card" style="padding:10px 12px;"><div class="stripe stripe-board"></div><div class="label" style="font-size:10px;">Net Fee</div><div class="value" style="font-size:16px;">${fmtMoney(f.netFee)}</div></div>
-      <div class="stat-card" style="padding:10px 12px;"><div class="stripe stripe-sage"></div><div class="label" style="font-size:10px;">Paid</div><div class="value" style="font-size:16px;">${fmtMoney(f.totalPaid)}</div></div>
-      <div class="stat-card" style="padding:10px 12px;"><div class="stripe stripe-rust"></div><div class="label" style="font-size:10px;">Balance</div><div class="value" style="font-size:16px;">${fmtMoney(f.balance)}</div></div>
+      ${statCard('Net Fee', fmtMoney(f.netFee), '', 'wallet', 'slate')}
+      ${statCard('Paid', fmtMoney(f.totalPaid), '', 'check', 'success')}
+      ${statCard('Balance', fmtMoney(f.balance), '', 'receipt', 'danger')}
     </div>
     <form id="recordPayForm">
       <div class="field-row">
@@ -279,20 +279,20 @@ function modalRecordPayment(studentId) {
         </div>
       </div>
       <div class="field"><label>Note (optional)</label><input id="payNote" placeholder="e.g. April installment, ref #1234"/></div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer;">
-        <input type="checkbox" id="payResetCycle" ${f.expired ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--sage);"/>
-        Start fresh billing cycle (archives old cycle note)
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="payResetCycle" ${f.expired ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--brand);"/>
+        Start fresh billing cycle
       </label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer;">
-        <input type="checkbox" id="payOpenReceipt" checked style="width:16px;height:16px;accent-color:var(--sage);"/>
+        <input type="checkbox" id="payOpenReceipt" checked style="width:16px;height:16px;accent-color:var(--brand);"/>
         Open PDF receipt immediately after saving
       </label>
-      ${qrData ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;">
-        <img src="${qrData}" alt="UPI QR" style="width:84px;height:84px;border-radius:6px;"/>
+      ${qrData ? `<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:12px;">
+        <img src="${qrData}" alt="UPI QR" style="width:84px;height:84px;border-radius:8px;border:1px solid var(--border);background:#fff;"/>
         <div style="font-size:12.5px;color:var(--ink-soft);">
-          <strong style="color:var(--board);display:block;margin-bottom:2px;">UPI QR Ready</strong>
-          <div class="mono" style="font-size:11.5px;">${esc(a.settings.upiId)}</div>
-          <a href="${upiHref}" class="btn btn-ghost btn-xs" style="margin-top:6px;">Open UPI App</a>
+          <strong style="color:var(--ink);display:block;margin-bottom:2px;">UPI QR Ready</strong>
+          <div class="mono" style="font-size:11.5px;color:var(--ink-muted);">${esc(a.settings.upiId)}</div>
+          <a href="${upiHref}" class="btn btn-ghost btn-xs" style="margin-top:8px;">Open UPI App</a>
         </div>
       </div>` : ''}
       <button type="submit" class="btn btn-primary btn-full">Save Payment &amp; Generate Receipt</button>
@@ -322,25 +322,25 @@ function modalReceiptView() {
   });
 
   return modalWrap(`Receipt #${p.receiptNo || '—'}`, `
-    <div class="card section-gap" style="background:var(--surface);">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;gap:8px;">
+    <div class="card section-gap" style="box-shadow:none;background:var(--bg);">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:8px;">
         <div>
-          <div style="font-weight:700;font-size:16px;color:var(--board);">${esc(s.name)}</div>
+          <div style="font-weight:700;font-size:15.5px;color:var(--ink);">${esc(s.name)}</div>
           <div class="submeta">${esc(batchById(s.batchId)?.name || 'Unassigned')} · ${fmtDate(p.date)}</div>
         </div>
-        <span class="stamp ${f.balance === 0 ? 'stamp-paid' : 'stamp-partial'}">${f.balance === 0 ? 'PAID' : 'PARTIAL'}</span>
+        <span class="stamp ${f.balance === 0 ? 'stamp-paid' : 'stamp-partial'}">${f.balance === 0 ? 'Paid' : 'Partial'}</span>
       </div>
-      <div class="list-row"><span class="submeta">Paid This Receipt (${esc(p.mode)})</span><strong class="mono" style="color:var(--sage);">${fmtMoney(p.amount)}</strong></div>
+      <div class="list-row"><span class="submeta">Paid This Receipt (${esc(p.mode)})</span><strong class="mono" style="color:var(--success);">${fmtMoney(p.amount)}</strong></div>
       <div class="list-row"><span class="submeta">Total Paid / Net Fee</span><strong class="mono">${fmtMoney(f.totalPaid)} / ${fmtMoney(f.netFee)}</strong></div>
-      <div class="list-row"><span class="submeta">Balance Remaining</span><strong class="mono" style="color:${f.balance > 0 ? 'var(--rust)' : 'var(--sage)'};">${fmtMoney(f.balance)}</strong></div>
+      <div class="list-row"><span class="submeta">Balance Remaining</span><strong class="mono" style="color:${f.balance > 0 ? 'var(--danger)' : 'var(--success)'};">${fmtMoney(f.balance)}</strong></div>
     </div>
     ${qrData ? `<div style="text-align:center;margin-bottom:14px;">
-      <div class="qr-preview"><img src="${qrData}" alt="Balance UPI QR" style="width:120px;height:120px;"/><span class="mono" style="font-size:11px;color:var(--ink-soft);">Pay balance: ${esc(a.settings.upiId)}</span></div>
+      <div class="qr-preview"><img src="${qrData}" alt="Balance UPI QR" style="width:120px;height:120px;"/><span class="mono" style="font-size:11px;color:var(--ink-muted);">Pay balance: ${esc(a.settings.upiId)}</span></div>
     </div>` : ''}
     <div style="display:grid;gap:8px;">
-      <button class="btn btn-primary btn-full" id="downloadReceiptPdfBtn">⭳ Download Receipt PDF</button>
-      <button class="btn btn-amber btn-full" id="shareReceiptPdfBtn">📤 Share Receipt PDF</button>
-      ${s.parentWhatsapp ? `<a class="btn btn-wa btn-full" href="${waLink(s.parentWhatsapp, waMsg)}" target="_blank" rel="noopener">◈ Send Confirmation on WhatsApp</a>` : ''}
+      <button class="btn btn-primary btn-full" id="downloadReceiptPdfBtn">${ic('download', 14)} Download Receipt PDF</button>
+      <button class="btn btn-ghost btn-full" id="shareReceiptPdfBtn">${ic('share', 14)} Share Receipt PDF</button>
+      ${s.parentWhatsapp ? `<a class="btn btn-wa btn-full" href="${waLink(s.parentWhatsapp, waMsg)}" target="_blank" rel="noopener">${ic('wa', 14)} Send Confirmation on WhatsApp</a>` : ''}
     </div>
   `);
 }
@@ -419,14 +419,14 @@ function modalNewTest() {
       <label>Topics &amp; Max Marks</label>
       <div id="topicRows">
         ${draft.topics.map((tp, i) => `
-          <div class="field-row" style="margin-bottom:8px;flex-direction:row;" data-topicrow="${i}">
+          <div class="field-row" style="margin-bottom:8px;flex-direction:row;align-items:center;" data-topicrow="${i}">
             <input class="topic-name input-inline" placeholder="Topic name" value="${esc(tp.name)}" style="flex:2;"/>
             <input class="topic-max input-inline" type="number" min="1" placeholder="Max" value="${esc(tp.max)}" style="flex:1;"/>
-            <button type="button" class="icon-btn danger" data-removetopic="${i}">✕</button>
+            <button type="button" class="icon-btn danger" data-removetopic="${i}">${ic('x', 14)}</button>
           </div>
         `).join('')}
       </div>
-      <button type="button" class="btn btn-ghost btn-xs" id="addTopicRow">+ Add Topic</button>
+      <button type="button" class="btn btn-ghost btn-xs" id="addTopicRow">${ic('plus', 12)} Add Topic</button>
     </div>
     <button type="button" class="btn btn-primary btn-full" id="saveTestBtn">Create Test</button>
   `);
@@ -440,7 +440,7 @@ function modalEnterMarks() {
   if (!t || !s) return '';
   const existing = scoresFor(t.id, s.id);
   return modalWrap(`${s.name} — Marks`, `
-    <p style="font-size:12.5px;color:var(--ink-soft);margin:-8px 0 14px;">${esc(t.name)} · ${fmtDate(t.date)}</p>
+    <p style="font-size:12.5px;color:var(--ink-muted);margin:-10px 0 14px;">${esc(t.name)} · ${fmtDate(t.date)}</p>
     ${t.topics.map((tp) => `
       <div class="field">
         <label>${esc(tp.name)} (out of ${tp.max})</label>
@@ -455,16 +455,16 @@ function modalTestReport() {
   const d = ui.testReport;
   if (!d) return '';
   return modalWrap('Test Report', `
-    ${d.status === 'generating' ? `<p style="color:var(--ink-soft);">${esc(d.statusText || 'Building PDF…')}</p>` : ''}
+    ${d.status === 'generating' ? `<p style="color:var(--ink-muted);">${esc(d.statusText || 'Building PDF…')}</p>` : ''}
     ${d.status === 'ready' ? `
-      <p style="font-size:13.5px;color:var(--ink-soft);margin-top:-6px;">Report ready for <strong style="color:var(--ink);">${esc(d.studentName)}</strong> (${d.total}/${d.maxTotal} · ${d.pct}%).</p>
+      <p style="font-size:13.5px;color:var(--ink-soft);margin-top:-8px;">Report ready for <strong style="color:var(--ink);">${esc(d.studentName)}</strong> (${d.total}/${d.maxTotal} · ${d.pct}%).</p>
       <div class="grid grid-2 section-gap">
-        <div class="stat-card" style="padding:12px;"><div class="stripe stripe-sage"></div><div class="label" style="font-size:10px;">Strong Topics</div><div class="value" style="font-size:20px;color:var(--sage);">${d.strong.length}</div></div>
-        <div class="stat-card" style="padding:12px;"><div class="stripe stripe-rust"></div><div class="label" style="font-size:10px;">Weak Topics</div><div class="value" style="font-size:20px;color:var(--rust);">${d.weak.length}</div></div>
+        ${statCard('Strong Topics', d.strong.length, '', 'check', 'success')}
+        ${statCard('Weak Topics', d.weak.length, '', 'alert', 'danger')}
       </div>
       <div style="display:grid;gap:8px;">
-        <button class="btn btn-primary btn-full" id="downloadReportBtn">⭳ Download PDF</button>
-        <button class="btn btn-amber btn-full" id="shareReportBtn">📤 Share PDF to WhatsApp</button>
+        <button class="btn btn-primary btn-full" id="downloadReportBtn">${ic('download', 14)} Download PDF</button>
+        <button class="btn btn-ghost btn-full" id="shareReportBtn">${ic('share', 14)} Share PDF to WhatsApp</button>
       </div>
     ` : ''}
     ${d.status === 'error' ? `<div class="err-box show">${esc(d.errorText || 'Failed to build PDF.')}</div>` : ''}
@@ -534,8 +534,9 @@ function modalStaff(editing) {
 function modalBulkSend() {
   const q = ui.bulkQueue;
   if (!q || !q.list || q.idx >= q.list.length) {
-    return modalWrap('All Done ✓', `
-      <div style="text-align:center;padding:10px 0;">
+    return modalWrap('All Done', `
+      <div style="text-align:center;padding:12px 0;">
+        <div class="stat-ic success" style="width:44px;height:44px;margin:0 auto 12px;border-radius:50%;">${ic('check', 22)}</div>
         <p style="color:var(--ink-soft);">Processed ${q ? q.list.length : 0} recipient(s) in the WhatsApp queue.</p>
         <button type="button" class="btn btn-primary" id="closeModal2">Close</button>
       </div>
@@ -546,20 +547,20 @@ function modalBulkSend() {
   const pct = Math.round(((q.idx + 1) / q.list.length) * 100);
   const link = waLink(s.parentWhatsapp || s.phone, msg);
   return modalWrap(q.title || 'WhatsApp Queue', `
-    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft);margin:-6px 0 6px;">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-muted);margin:-8px 0 6px;">
       <span>Recipient ${q.idx + 1} of ${q.list.length}</span><span class="mono">${pct}%</span>
     </div>
-    <div class="progress amber section-gap"><span style="width:${pct}%;"></span></div>
-    <div class="card section-gap" style="padding:14px;">
-      <div style="font-weight:700;margin-bottom:6px;">${esc(s.name)} ${(s.parentWhatsapp || s.phone) ? `<span class="mono" style="font-size:11.5px;color:var(--ink-muted);font-weight:500;">· ${esc(s.parentWhatsapp || s.phone)}</span>` : ''}</div>
-      <div style="font-size:13px;color:var(--ink-soft);white-space:pre-wrap;line-height:1.5;">${esc(msg)}</div>
+    <div class="progress section-gap"><span style="width:${pct}%;"></span></div>
+    <div class="card section-gap" style="padding:14px;background:var(--bg);box-shadow:none;">
+      <div style="font-weight:600;margin-bottom:6px;color:var(--ink);">${esc(s.name)} ${(s.parentWhatsapp || s.phone) ? `<span class="mono" style="font-size:11.5px;color:var(--ink-muted);font-weight:500;">· ${esc(s.parentWhatsapp || s.phone)}</span>` : ''}</div>
+      <div style="font-size:13px;color:var(--ink-soft);white-space:pre-wrap;line-height:1.55;">${esc(msg)}</div>
     </div>
     ${(s.parentWhatsapp || s.phone)
-      ? `<a class="btn btn-wa btn-full" href="${link}" target="_blank" rel="noopener" id="bulkSendOpen" style="margin-bottom:8px;">◈ Open WhatsApp &amp; Send</a>`
+      ? `<a class="btn btn-wa btn-full" href="${link}" target="_blank" rel="noopener" id="bulkSendOpen" style="margin-bottom:8px;">${ic('wa', 15)} Open WhatsApp &amp; Send</a>`
       : `<div class="err-box show">No WhatsApp number saved for this recipient.</div>`}
     <div style="display:flex;gap:8px;">
-      <button type="button" class="btn btn-ghost" style="flex:1;" id="bulkCopyMsg">Copy Text</button>
-      <button type="button" class="btn btn-primary" style="flex:1;" id="bulkNext">${q.idx + 1 >= q.list.length ? 'Finish ✓' : 'Skip / Next →'}</button>
+      <button type="button" class="btn btn-ghost" style="flex:1;" id="bulkCopyMsg">${ic('copy', 14)} Copy Text</button>
+      <button type="button" class="btn btn-primary" style="flex:1;" id="bulkNext">${q.idx + 1 >= q.list.length ? 'Finish' : 'Skip / Next →'}</button>
     </div>
   `);
 }
