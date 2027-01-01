@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coachingpro-v3.0.0';
+const CACHE_NAME = 'coachingpro-v4.0.1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,9 +11,11 @@ const APP_SHELL = [
   './js/store.js',
   './js/charts.js',
   './js/pdf.js',
+  './js/ai-studio.js',
   './js/views-core.js',
   './js/views-ops.js',
   './js/views-grow.js',
+  './js/views-ai.js',
   './js/modals.js',
   './js/app.js'
 ];
@@ -21,7 +23,7 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -41,16 +43,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const network = fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        }).catch(() => cached || caches.match('./index.html'));
-        return cached || network;
-      })
+      fetch(req, { cache: 'no-cache' }).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
     );
     return;
   }

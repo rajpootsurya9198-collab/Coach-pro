@@ -1063,11 +1063,621 @@ function attachShellHandlers() {
       toast('Direct share unavailable — downloaded PDF instead');
     }
   };
+
+  // ---------- v4: Option A Printable Register, ID Cards, Progress Card, EMIs ----------
+  const printRegBtn = document.getElementById('printRegisterBtn');
+  if (printRegBtn) printRegBtn.onclick = () => {
+    const batches = visibleBatches();
+    const bId = (ui.reportBatch && batches.some((b) => b.id === ui.reportBatch)) ? ui.reportBatch : (batches[0] && batches[0].id);
+    if (!bId) { toast('Create a batch first', 'error'); return; }
+    openPrintableRegister(bId, ui.heatYear, ui.heatMonth);
+  };
+  const printRegBatchBtn = document.getElementById('printRegisterBatchBtn');
+  if (printRegBatchBtn) printRegBatchBtn.onclick = () => {
+    openPrintableRegister(printRegBatchBtn.dataset.regbatch, ui.heatYear, ui.heatMonth);
+  };
+  const batchIdCardsBtn = document.getElementById('batchIdCardsBtn');
+  if (batchIdCardsBtn) batchIdCardsBtn.onclick = () => {
+    try {
+      if (!window.jspdf) throw new Error('PDF library not loaded yet — check connection and retry.');
+      const bId = batchIdCardsBtn.dataset.idbatch;
+      const b = batchById(bId);
+      const blob = buildIdCardsPdf(bId);
+      downloadBlob(blob, `${(b ? b.name : 'students').replace(/[^a-z0-9]/gi, '_')}_ID_Cards.pdf`);
+      toast('ID Cards PDF downloaded', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  document.querySelectorAll('[data-progresspdf]').forEach((el) => {
+    el.onclick = () => {
+      try {
+        if (!window.jspdf) throw new Error('PDF library not loaded yet — check connection and retry.');
+        const [sid, ym] = el.dataset.progresspdf.split(':');
+        const s = studentById(sid);
+        if (!s) return;
+        const blob = buildMonthlyProgressCardPdf(sid, ym);
+        downloadBlob(blob, `${s.name.replace(/[^a-z0-9]/gi, '_')}_Progress_${ym || monthKeyOf(todayStr())}.pdf`);
+        toast('Monthly Progress Card PDF downloaded', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  });
+
+  // Fee Installment / EMI Plans
+  document.querySelectorAll('[data-splitinst]').forEach((el) => {
+    el.onclick = () => {
+      if (isTeacherMode()) return;
+      const [sid, nStr] = el.dataset.splitinst.split(':');
+      const count = Math.max(2, Math.min(12, Number(nStr) || 2));
+      const s = studentById(sid);
+      if (!s) return;
+      const f = studentFeeSummary(s);
+      if (f.balance <= 0) { toast('No remaining balance to split', 'error'); return; }
+      if (s.installments && s.installments.some((i) => !i.paid) && !confirm('Replace existing unpaid installments with a new EMI schedule?')) return;
+      const base = Math.floor((f.balance / count) * 100) / 100;
+      const list = [];
+      let allocated = 0;
+      for (let i = 0; i < count; i++) {
+        const amt = i === count - 1 ? Math.round((f.balance - allocated) * 100) / 100 : base;
+        allocated += amt;
+        list.push({
+          id: uid(),
+          label: `EMI ${i + 1} of ${count}`,
+          amount: amt,
+          dueDate: i === 0 ? todayStr() : addMonths(todayStr(), i),
+          paid: false,
+          paidDate: ''
+        });
+      }
+      s.installments = list;
+      DB.save();
+      toast(`Split ${fmtMoney(f.balance)} into ${count} EMIs`, 'success');
+      render();
+    };
+  });
+  document.querySelectorAll('[data-payinst]').forEach((el) => {
+    el.onclick = () => {
+      if (isTeacherMode()) return;
+      const [sid, iid] = el.dataset.payinst.split(':');
+      const s = studentById(sid);
+      if (!s || !Array.isArray(s.installments)) return;
+      const inst = s.installments.find((x) => x.id === iid);
+      if (!inst || inst.paid) return;
+      const today = todayStr();
+      const dl = s.deadlineDate && s.deadlineDate >= today ? s.deadlineDate : addMonths(today, 1);
+      const payment = {
+        id: uid(),
+        receiptNo: formatReceiptNo(a),
+        amount: Number(inst.amount) || 0,
+        date: today,
+        mode: 'UPI',
+        periodMonths: 1,
+        deadlineAfter: dl,
+        note: `Paid ${inst.label}`
+      };
+      s.payments.push(payment);
+      s.paymentDate = today;
+      s.deadlineDate = dl;
+      inst.paid = true;
+      inst.paidDate = today;
+      inst.paymentId = payment.id;
+      DB.save();
+      toast(`Marked ${inst.label} paid (${payment.receiptNo})`, 'success');
+      render();
+    };
+  });
+  document.querySelectorAll('[data-delinst]').forEach((el) => {
+    el.onclick = () => {
+      if (isTeacherMode()) return;
+      const [sid, iid] = el.dataset.delinst.split(':');
+      const s = studentById(sid);
+      if (!s || !Array.isArray(s.installments)) return;
+      s.installments = s.installments.filter((x) => x.id !== iid);
+      DB.save();
+      toast('Installment removed');
+      render();
+    };
+  });
+
+  // Test Report AI Feedback & 2-Week Study Plan
+  const repAiLang = document.getElementById('repAiLang');
+  if (repAiLang) repAiLang.onchange = (e) => {
+    if (ui.testReport) ui.testReport.aiLang = e.target.value;
+  };
+  const genAiFeedbackBtn = document.getElementById('genAiFeedbackBtn');
+  if (genAiFeedbackBtn) genAiFeedbackBtn.onclick = async () => {
+    const d = ui.testReport;
+    if (!d || d.status !== 'ready') return;
+    const t = testById(d.testId);
+    const s = studentById(d.studentId);
+    if (!t || !s) return;
+    const lang = document.getElementById('repAiLang')?.value || d.aiLang || 'English';
+    d.aiLang = lang;
+    d.aiBusy = true;
+    render();
+    try {
+      let feedback = '';
+      if (isAiConfigured()) {
+        const prompt = `Write concise parent-friendly test feedback and a practical 2-week daily study plan in ${lang} (plain text, no markdown asterisks) for:
+Student: ${s.name}
+Test: ${t.name} (${d.total}/${d.maxTotal}, ${d.pct}%)
+Weak topics: ${d.weak.map((w) => `${w.name} (${w.pct}%)`).join(', ') || 'None'}
+Strong topics: ${d.strong.map((x) => `${x.name} (${x.pct}%)`).join(', ') || 'None'}
+Keep under 180 words so it fits cleanly inside a PDF report.`;
+        feedback = await callGemini({
+          prompt,
+          systemInstruction: 'You are an encouraging Indian coaching centre academic mentor. Avoid emojis and markdown symbols.'
+        });
+      } else {
+        feedback = buildOfflineStudyPlan(t, s, d.weak, d.strong, lang);
+      }
+      d.aiFeedback = feedback;
+      d.pdfBlob = buildTestReportPdf(t, s, d.topicResults, d.weak, d.strong, feedback);
+      toast(isAiConfigured() ? 'AI study plan added to PDF' : 'Offline study plan added to PDF', 'success');
+    } catch (err) {
+      toast('AI plan failed: ' + err.message, 'error');
+    } finally {
+      d.aiBusy = false;
+      render();
+    }
+  };
+
+  // ---------- v4: AI Studio Tabs & Handlers ----------
+  document.querySelectorAll('[data-aitab]').forEach((el) => {
+    el.onclick = () => { ui.aiTab = el.dataset.aitab; render(); };
+  });
+
+  // Ask CoachingPro
+  const aiChatClear = document.getElementById('aiChatClear');
+  if (aiChatClear) aiChatClear.onclick = () => { ui.aiChat = []; render(); };
+  const submitAiQuestion = async (q) => {
+    const question = String(q || '').trim();
+    if (!question || ui.aiBusy) return;
+    if (!Array.isArray(ui.aiChat)) ui.aiChat = [];
+    ui.aiChat.push({ role: 'user', text: question });
+    ui.aiBusy = true;
+    render();
+    try {
+      if (isAiConfigured()) {
+        const ctx = buildCentreContextSummary();
+        const ans = await callGemini({
+          prompt: `Centre Data:\n${ctx}\n\nUser Question: ${question}`,
+          systemInstruction: 'You are CoachingPro AI Assistant for a coaching institute owner/teacher. Answer strictly using the provided data. Be concise, practical, and accurate with currency and percentages.'
+        });
+        ui.aiChat.push({ role: 'assistant', source: `Gemini · ${loadAiConfig().model}`, text: ans || 'No answer returned.' });
+      } else {
+        ui.aiChat.push({ role: 'assistant', source: 'Zero-Key Analytics', text: answerDataLocally(question) });
+      }
+    } catch (err) {
+      ui.aiChat.push({ role: 'assistant', source: 'Fallback Analytics', text: `Gemini error: ${err.message}\n\nHere is the local answer:\n${answerDataLocally(question)}` });
+    } finally {
+      ui.aiBusy = false;
+      render();
+      const log = document.getElementById('aiChatLog');
+      if (log) log.scrollTop = log.scrollHeight;
+    }
+  };
+  document.querySelectorAll('[data-aiquick]').forEach((el) => {
+    el.onclick = () => submitAiQuestion(el.dataset.aiquick);
+  });
+  const aiAskForm = document.getElementById('aiAskForm');
+  if (aiAskForm) aiAskForm.onsubmit = (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('aiAskInput');
+    if (inp) submitAiQuestion(inp.value);
+  };
+
+  // Risk Radar filter
+  document.querySelectorAll('[data-riskfilter]').forEach((el) => {
+    el.onclick = () => { ui.aiRiskFilter = el.dataset.riskfilter; render(); };
+  });
+
+  // Worksheet Generator
+  const ensureWsState = () => {
+    const batches = visibleBatches();
+    if (!ui.aiWorksheet) ui.aiWorksheet = { batchId: (batches[0] && batches[0].id) || '', topic: '', difficulty: 'Board Exam', count: 10, lang: 'English', result: '', answers: '' };
+    return ui.aiWorksheet;
+  };
+  document.querySelectorAll('[data-wschip]').forEach((el) => {
+    el.onclick = () => { const ws = ensureWsState(); ws.topic = el.dataset.wschip; render(); };
+  });
+  const wsBatch = document.getElementById('wsBatch');
+  if (wsBatch) wsBatch.onchange = (e) => { ensureWsState().batchId = e.target.value; render(); };
+  const wsDiff = document.getElementById('wsDiff');
+  if (wsDiff) wsDiff.onchange = (e) => { ensureWsState().difficulty = e.target.value; };
+  const wsLang = document.getElementById('wsLang');
+  if (wsLang) wsLang.onchange = (e) => { ensureWsState().lang = e.target.value; };
+  const wsCount = document.getElementById('wsCount');
+  if (wsCount) wsCount.oninput = (e) => { ensureWsState().count = Number(e.target.value) || 10; };
+  const wsTopic = document.getElementById('wsTopic');
+  if (wsTopic) wsTopic.oninput = (e) => { ensureWsState().topic = e.target.value; };
+  const aiWorksheetForm = document.getElementById('aiWorksheetForm');
+  if (aiWorksheetForm) aiWorksheetForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const ws = ensureWsState();
+    ws.batchId = document.getElementById('wsBatch')?.value || ws.batchId;
+    ws.difficulty = document.getElementById('wsDiff')?.value || ws.difficulty;
+    ws.topic = document.getElementById('wsTopic')?.value.trim() || ws.topic;
+    ws.count = Math.max(3, Math.min(25, Number(document.getElementById('wsCount')?.value) || 10));
+    ws.lang = document.getElementById('wsLang')?.value || ws.lang;
+    if (!ws.topic) { toast('Enter a topic or chapter name', 'error'); return; }
+    if (!isAiConfigured()) { toast('Add a Gemini API key in AI Setup to generate worksheets', 'error'); return; }
+    ui.aiBusy = true; render();
+    try {
+      const b = batchById(ws.batchId);
+      const out = await callGemini({
+        prompt: `Generate a ${ws.count}-question practice worksheet in ${ws.lang} for batch "${b ? b.name : 'General'}" (${b ? b.subject : ''}) on topic "${ws.topic}" at difficulty "${ws.difficulty}".
+Include a mix of MCQ, short answer, and application questions.
+Put the exact delimiter ---ANSWER_KEY--- on its own line between the student worksheet and the teacher's step-by-step answer key. Do not use emojis.`,
+        systemInstruction: 'You are an expert Indian coaching faculty member creating clean, printable exam worksheets.'
+      });
+      const parts = String(out || '').split('---ANSWER_KEY---');
+      ws.result = (parts[0] || out || '').trim();
+      ws.answers = (parts[1] || 'Answer key not separated — see worksheet output.').trim();
+      toast('Worksheet & answer key generated!', 'success');
+    } catch (err) {
+      toast('Worksheet error: ' + err.message, 'error');
+    } finally {
+      ui.aiBusy = false; render();
+    }
+  };
+  const wsDownloadPdf = document.getElementById('wsDownloadPdf');
+  if (wsDownloadPdf) wsDownloadPdf.onclick = () => {
+    try {
+      const ws = ensureWsState();
+      const b = batchById(ws.batchId);
+      const blob = buildWorksheetPdf(`${ws.topic} — Practice Worksheet`, `${b ? b.name : ''} · ${ws.difficulty} · ${ws.count} Qs`, ws.result);
+      downloadBlob(blob, `${ws.topic.replace(/[^a-z0-9]/gi, '_')}_Worksheet.pdf`);
+      toast('Worksheet PDF downloaded', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  const wsDownloadKeyPdf = document.getElementById('wsDownloadKeyPdf');
+  if (wsDownloadKeyPdf) wsDownloadKeyPdf.onclick = () => {
+    try {
+      const ws = ensureWsState();
+      const b = batchById(ws.batchId);
+      const blob = buildWorksheetPdf(`${ws.topic} — Answer Key`, `${b ? b.name : ''} · Teacher Copy`, ws.answers || ws.result);
+      downloadBlob(blob, `${ws.topic.replace(/[^a-z0-9]/gi, '_')}_AnswerKey.pdf`);
+      toast('Answer Key PDF downloaded', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  const wsSaveHw = document.getElementById('wsSaveHw');
+  if (wsSaveHw) wsSaveHw.onclick = () => {
+    const ws = ensureWsState();
+    const b = batchById(ws.batchId);
+    if (!ws.batchId || !ws.result) { toast('Select a batch first', 'error'); return; }
+    a.homework.push({
+      id: uid(),
+      title: `${ws.topic} (${ws.count} Qs Worksheet)`,
+      batchId: ws.batchId,
+      subject: b ? b.subject : '',
+      assignedDate: todayStr(),
+      dueDate: addDaysLocal(todayStr(), 2),
+      description: ws.result.slice(0, 1800),
+      status: {}
+    });
+    DB.save();
+    toast('Saved worksheet to Homework!', 'success');
+  };
+
+  // Photo OCR Scanner
+  const ensureOcrState = () => {
+    const allTests = tests().filter((t) => visibleBatches().some((b) => b.id === t.batchId));
+    if (!ui.aiOcr) ui.aiOcr = { mode: 'attendance', preview: '', base64: '', mime: 'image/jpeg', rows: [], testId: (allTests[0] && allTests[0].id) || '', rawText: '' };
+    return ui.aiOcr;
+  };
+  const ocrMode = document.getElementById('ocrMode');
+  if (ocrMode) ocrMode.onchange = (e) => { const o = ensureOcrState(); o.mode = e.target.value; o.rows = []; render(); };
+  const ocrTestId = document.getElementById('ocrTestId');
+  if (ocrTestId) ocrTestId.onchange = (e) => { ensureOcrState().testId = e.target.value; };
+  const ocrFileInput = document.getElementById('ocrFileInput');
+  if (ocrFileInput) ocrFileInput.onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const data = await readImageAsBase64(file);
+      const o = ensureOcrState();
+      o.base64 = data.base64; o.mime = data.mime; o.preview = data.preview; o.rows = []; o.rawText = '';
+      render();
+    } catch (err) { toast('Could not load image: ' + err.message, 'error'); }
+  };
+  const ocrRunBtn = document.getElementById('ocrRunBtn');
+  if (ocrRunBtn) ocrRunBtn.onclick = async () => {
+    const o = ensureOcrState();
+    if (!o.base64) { toast('Upload a photo first', 'error'); return; }
+    if (!isAiConfigured()) { toast('Connect a Gemini API key in AI Setup for Vision OCR', 'error'); return; }
+    ui.aiBusy = true; render();
+    try {
+      const t = o.mode === 'marks' ? testById(o.testId) : null;
+      const candidateStuds = t ? studentsInBatch(t.batchId) : visibleStudents();
+      const prompt = o.mode === 'attendance'
+        ? 'Read this attendance register photo. Return ONLY a JSON array of objects like [{"name":"Student Name","status":"present"}] where status is "present", "absent", or "late". No extra text.'
+        : 'Read this test marks sheet photo. Return ONLY a JSON array of objects like [{"name":"Student Name","score":18}] where score is the numeric total marks shown. No extra text.';
+      const raw = await callGemini({
+        prompt,
+        systemInstruction: 'You are an accurate OCR engine for handwritten Indian coaching sheets. Always return valid JSON array only.',
+        imageBase64: o.base64,
+        imageMime: o.mime
+      });
+      o.rawText = raw;
+      const parsed = safeJsonFromAi(raw);
+      const rows = Array.isArray(parsed) ? parsed : [];
+      o.rows = rows.map((r) => {
+        const nm = String(r.name || '').trim().toLowerCase();
+        const match = candidateStuds.find((s) => s.name.toLowerCase() === nm)
+          || candidateStuds.find((s) => nm && (s.name.toLowerCase().includes(nm) || nm.includes(s.name.toLowerCase().split(' ')[0])));
+        return Object.assign({}, r, {
+          studentId: match ? match.id : '',
+          matchedName: match ? match.name : '',
+          status: ['present', 'absent', 'late'].includes(String(r.status || '').toLowerCase()) ? String(r.status).toLowerCase() : 'present',
+          score: r.score != null ? Number(r.score) : null
+        });
+      });
+      toast(`Extracted ${o.rows.length} row(s)`, 'success');
+    } catch (err) {
+      toast('OCR scan failed: ' + err.message, 'error');
+    } finally {
+      ui.aiBusy = false; render();
+    }
+  };
+  const ocrApplyBtn = document.getElementById('ocrApplyBtn');
+  if (ocrApplyBtn) ocrApplyBtn.onclick = () => {
+    const o = ensureOcrState();
+    let count = 0;
+    if (o.mode === 'attendance') {
+      const ds = todayStr();
+      if (!a.attendance[ds]) a.attendance[ds] = {};
+      o.rows.forEach((r) => {
+        if (!r.studentId) return;
+        a.attendance[ds][r.studentId] = r.status;
+        count++;
+      });
+      if (count) { DB.save(); toast(`Marked attendance for ${count} student(s)`, 'success'); }
+      else toast('No matched students to apply', 'error');
+    } else {
+      const t = testById(o.testId);
+      if (!t) { toast('Select a target test', 'error'); return; }
+      if (!a.testScores[t.id]) a.testScores[t.id] = {};
+      const maxTotal = t.topics.reduce((sum, tp) => sum + (Number(tp.max) || 0), 0) || 1;
+      o.rows.forEach((r) => {
+        if (!r.studentId || r.score == null || Number.isNaN(r.score)) return;
+        const topicScores = {};
+        let remaining = Math.max(0, r.score);
+        t.topics.forEach((tp, idx) => {
+          if (t.topics.length === 1) topicScores[tp.name] = Math.min(tp.max, r.score);
+          else if (idx === t.topics.length - 1) topicScores[tp.name] = Math.max(0, Math.min(tp.max, Math.round(remaining)));
+          else {
+            const share = Math.min(tp.max, Math.round((r.score * tp.max) / maxTotal));
+            topicScores[tp.name] = share; remaining -= share;
+          }
+        });
+        const total = Object.values(topicScores).reduce((sum, v) => sum + v, 0);
+        a.testScores[t.id][r.studentId] = { topicScores, total };
+        count++;
+      });
+      if (count) { DB.save(); toast(`Saved marks for ${count} student(s)`, 'success'); }
+      else toast('No matched scores to apply', 'error');
+    }
+    render();
+  };
+
+  // Smart WhatsApp Copywriter
+  const ensureCopyState = () => {
+    if (!ui.aiCopy) ui.aiCopy = { studentId: '', recipientName: '', phone: '', type: 'Fee Reminder', tone: 'Polite', lang: 'English', detail: '', output: '' };
+    return ui.aiCopy;
+  };
+  const cpStudentPick = document.getElementById('cpStudentPick');
+  if (cpStudentPick) cpStudentPick.onchange = (e) => {
+    const cp = ensureCopyState();
+    cp.studentId = e.target.value;
+    const s = studentById(cp.studentId);
+    if (s) {
+      cp.recipientName = s.parentName || s.name;
+      cp.phone = s.parentWhatsapp || '';
+      const f = studentFeeSummary(s);
+      if (cp.type === 'Fee Reminder' && f.balance > 0) {
+        cp.detail = `${s.name} — balance ${fmtMoney(f.balance)}${s.deadlineDate ? ', due ' + fmtDate(s.deadlineDate) : ''}`;
+      }
+    }
+    render();
+  };
+  ['cpName:recipientName', 'cpDetail:detail'].forEach((pair) => {
+    const [id, key] = pair.split(':');
+    const el = document.getElementById(id);
+    if (el) el.oninput = (e) => { ensureCopyState()[key] = e.target.value; };
+  });
+  ['cpType:type', 'cpTone:tone', 'cpLang:lang'].forEach((pair) => {
+    const [id, key] = pair.split(':');
+    const el = document.getElementById(id);
+    if (el) el.onchange = (e) => { ensureCopyState()[key] = e.target.value; };
+  });
+  const aiCopyForm = document.getElementById('aiCopyForm');
+  if (aiCopyForm) aiCopyForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const cp = ensureCopyState();
+    cp.recipientName = document.getElementById('cpName')?.value.trim() || cp.recipientName;
+    cp.type = document.getElementById('cpType')?.value || cp.type;
+    cp.tone = document.getElementById('cpTone')?.value || cp.tone;
+    cp.lang = document.getElementById('cpLang')?.value || cp.lang;
+    cp.detail = document.getElementById('cpDetail')?.value.trim() || cp.detail;
+    ui.aiBusy = true; render();
+    try {
+      if (isAiConfigured()) {
+        cp.output = await callGemini({
+          prompt: `Draft a crisp WhatsApp message from coaching centre "${a.name}" to "${cp.recipientName || 'Parent'}".
+Purpose: ${cp.type}
+Tone: ${cp.tone}
+Language: ${cp.lang}
+Context/Details: ${cp.detail || 'General update'}
+Return ONLY the message text ready to send.`,
+          systemInstruction: 'You write respectful, clear WhatsApp messages for Indian coaching institutes.'
+        });
+      } else {
+        cp.output = draftSmartMessageLocally(cp);
+      }
+      toast(isAiConfigured() ? 'Message drafted with Gemini' : 'Drafted with smart offline template', 'success');
+    } catch (err) {
+      cp.output = draftSmartMessageLocally(cp);
+      toast('Gemini error — used offline template', 'error');
+    } finally {
+      ui.aiBusy = false; render();
+    }
+  };
+  const cpCopyBtn = document.getElementById('cpCopyBtn');
+  if (cpCopyBtn) cpCopyBtn.onclick = () => {
+    const txt = document.getElementById('cpOutput')?.value || ensureCopyState().output;
+    if (txt) copyText(txt, 'WhatsApp message copied!');
+  };
+
+  // Voice-to-Action Command Bar
+  const ensureVoiceState = () => {
+    if (!ui.aiVoice) ui.aiVoice = { transcript: '', listening: false, parsed: [] };
+    return ui.aiVoice;
+  };
+  const voiceTextInput = document.getElementById('voiceTextInput');
+  if (voiceTextInput) voiceTextInput.oninput = (e) => { ensureVoiceState().transcript = e.target.value; };
+  const voiceMicBtn = document.getElementById('voiceMicBtn');
+  if (voiceMicBtn) voiceMicBtn.onclick = () => {
+    const v = ensureVoiceState();
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Speech recognition unavailable in this browser', 'error'); return; }
+    if (v.listening && window.__cpRec) {
+      window.__cpRec.stop();
+      v.listening = false;
+      render();
+      return;
+    }
+    const rec = new SR();
+    window.__cpRec = rec;
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    v.listening = true;
+    render();
+    rec.onresult = (ev) => {
+      const txt = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      v.transcript = txt;
+      v.listening = false;
+      render();
+    };
+    rec.onerror = () => { v.listening = false; toast('Mic error — type the command instead', 'error'); render(); };
+    rec.onend = () => { v.listening = false; render(); };
+    try { rec.start(); } catch (err) { v.listening = false; render(); }
+  };
+  const voiceParseBtn = document.getElementById('voiceParseBtn');
+  if (voiceParseBtn) voiceParseBtn.onclick = async () => {
+    const v = ensureVoiceState();
+    const txt = (document.getElementById('voiceTextInput')?.value || v.transcript || '').trim();
+    if (!txt) { toast('Speak or type a command first', 'error'); return; }
+    v.transcript = txt;
+    ui.aiBusy = true; render();
+    try {
+      let actions = [];
+      if (isAiConfigured()) {
+        const roster = visibleStudents().map((s) => `${s.id}:${s.name}`).join(', ');
+        const raw = await callGemini({
+          prompt: `Roster (id:name): ${roster}
+Command: "${txt}"
+Extract attendance and payment actions. Return ONLY a JSON array:
+- For attendance: {"type":"attendance","studentId":"ID","studentName":"Name","status":"present|absent|late"}
+- For payment: {"type":"payment","studentId":"ID","studentName":"Name","amount":2500,"mode":"UPI|Cash|Bank Transfer|Card"}`,
+          systemInstruction: 'Return only valid JSON array matching exact studentId values from the roster.'
+        });
+        const parsed = safeJsonFromAi(raw);
+        if (Array.isArray(parsed)) {
+          actions = parsed.filter((x) => x && studentById(x.studentId)).map((x) => {
+            const s = studentById(x.studentId);
+            return Object.assign({}, x, { studentName: s.name });
+          });
+        }
+      } else {
+        actions = parseVoiceCommandLocally(txt);
+      }
+      v.parsed = actions;
+      if (!actions.length) toast('No matching student actions found — check names and phrase', 'error');
+      else toast(`Parsed ${actions.length} action(s) — review and confirm`, 'success');
+    } catch (err) {
+      v.parsed = parseVoiceCommandLocally(txt);
+      toast('Used offline parser (' + err.message + ')', 'error');
+    } finally {
+      ui.aiBusy = false; render();
+    }
+  };
+  const voiceApplyBtn = document.getElementById('voiceApplyBtn');
+  if (voiceApplyBtn) voiceApplyBtn.onclick = () => {
+    const v = ensureVoiceState();
+    const applied = applyParsedVoiceActions(v.parsed || []);
+    if (applied.length) {
+      v.parsed = []; v.transcript = '';
+      toast(`Applied: ${applied.join(' · ')}`, 'success');
+    } else {
+      toast('Nothing applied', 'error');
+    }
+    render();
+  };
+
+  // AI Setup tab
+  const aiModeSel = document.getElementById('aiModeSel');
+  if (aiModeSel) aiModeSel.onchange = (e) => {
+    const cfg = loadAiConfig();
+    cfg.mode = e.target.value;
+    saveAiConfig(cfg);
+    render();
+  };
+  const aiSetupForm = document.getElementById('aiSetupForm');
+  if (aiSetupForm) aiSetupForm.onsubmit = (e) => {
+    e.preventDefault();
+    const cfg = loadAiConfig();
+    cfg.mode = document.getElementById('aiModeSel')?.value || cfg.mode;
+    if (cfg.mode === 'byok') {
+      const k = document.getElementById('aiKeyInput')?.value.trim();
+      if (k !== undefined) cfg.apiKey = k;
+      cfg.model = document.getElementById('aiModelSel')?.value || 'gemini-helium';
+    } else {
+      cfg.proxyUrl = (document.getElementById('aiProxyUrl')?.value || '').trim();
+      cfg.authToken = (document.getElementById('aiProxyToken')?.value || '').trim();
+    }
+    saveAiConfig(cfg);
+    toast('AI settings saved locally in browser', 'success');
+    render();
+  };
+  const aiTestBtn = document.getElementById('aiTestBtn');
+  if (aiTestBtn) aiTestBtn.onclick = async () => {
+    try {
+      const reply = await callGemini({ prompt: 'Reply with exactly: OK' });
+      toast(`Connected! Response: ${String(reply).slice(0, 40)}`, 'success');
+    } catch (err) {
+      toast('Connection failed: ' + err.message, 'error');
+    }
+  };
+  const aiClearKeyBtn = document.getElementById('aiClearKeyBtn');
+  if (aiClearKeyBtn) aiClearKeyBtn.onclick = () => {
+    clearAiKey();
+    toast('Gemini API key cleared from this browser');
+    render();
+  };
+}
+
+function addDaysLocal(dateStr, days) {
+  const d = parseLocalDate(dateStr) || new Date();
+  d.setDate(d.getDate() + Number(days || 0));
+  return toDateStr(d);
+}
+
+function buildOfflineStudyPlan(test, student, weak, strong, lang) {
+  const weakList = weak.length ? weak.map((w) => w.name).join(', ') : 'recent mixed concepts';
+  const strongList = strong.length ? strong.map((x) => x.name).join(', ') : 'consistent effort';
+  if (lang === 'Hinglish') {
+    return `${student.name} ke liye ${test.name} feedback:\nStrong areas: ${strongList}.\nFocus areas: ${weakList}.\n\n2-Week Study Plan:\n- Days 1-4: ${weakList} ke core concepts & solved examples revise karein (30 min daily).\n- Days 5-9: Har din 10 practice questions attempt karein aur galat steps notebook me likhein.\n- Days 10-12: Timed mini-quiz solve karke faculty ke saath doubts clear karein.\n- Days 13-14: Full mixed revision aur previous mistakes dobara review karein.`;
+  }
+  if (lang === 'Hindi') {
+    return `${student.name} - ${test.name} Study Plan (Hindi):\nStrong areas: ${strongList}\nFocus areas: ${weakList}\n\n1. Days 1-4: Revise basic concepts & solved examples of ${weakList} (30 min daily).\n2. Days 5-9: Solve 10 targeted practice problems daily and maintain an error log.\n3. Days 10-12: Attempt a timed mini-test and clear doubts with faculty.\n4. Days 13-14: Complete full revision before the next class test.`;
+  }
+  return `Feedback for ${student.name} (${test.name}):\nStrengths: ${strongList}.\nPriority Revision: ${weakList}.\n\n2-Week Daily Study Plan:\n- Days 1-4: Re-read class notes and solved examples for ${weakList} (30 mins/day).\n- Days 5-9: Solve 10 targeted practice questions daily; review every mistake immediately.\n- Days 10-12: Attempt one timed mini-quiz and book a 15-min doubt session with faculty.\n- Days 13-14: Complete mixed revision covering both strong and weak topics.`;
 }
 
 function ensureStudent(s) {
   if (!Array.isArray(s.tags)) s.tags = [];
   if (!Array.isArray(s.payments)) s.payments = [];
+  if (!Array.isArray(s.installments)) s.installments = [];
   if (s.discount == null) s.discount = 0;
   return s;
 }
@@ -1109,8 +1719,24 @@ function generateTestReport(testId, studentId) {
   const pct = maxTotal ? Math.round((total / maxTotal) * 100) : 0;
   try {
     if (!window.jspdf) throw new Error('PDF library did not load — check your internet connection and reload.');
-    const pdfBlob = buildTestReportPdf(t, s, topicResults, weak, strong);
-    ui.testReport = { status: 'ready', studentName: s.name, testName: t.name, total, maxTotal, pct, weak, strong, pdfBlob };
+    const pdfBlob = buildTestReportPdf(t, s, topicResults, weak, strong, '');
+    ui.testReport = {
+      status: 'ready',
+      testId,
+      studentId,
+      studentName: s.name,
+      testName: t.name,
+      topicResults,
+      total,
+      maxTotal,
+      pct,
+      weak,
+      strong,
+      aiFeedback: '',
+      aiLang: 'English',
+      aiBusy: false,
+      pdfBlob
+    };
   } catch (e) {
     ui.testReport = { status: 'error', errorText: 'Could not build PDF: ' + e.message };
   }

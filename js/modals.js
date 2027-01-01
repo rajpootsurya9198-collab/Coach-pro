@@ -189,6 +189,7 @@ function modalStudentProfile(id) {
       </div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${!teacher ? `<button class="btn btn-primary btn-sm" data-recordpay="${s.id}">${ic('wallet', 14)} Record Payment</button>` : ''}
+        <button class="btn btn-ghost btn-sm" data-progresspdf="${s.id}:${monthKeyOf(todayStr())}">${ic('receipt', 14)} Progress Card PDF</button>
         <button class="btn btn-wa btn-sm" data-wa-student="${s.id}">${ic('wa', 14)} WhatsApp Reminder</button>
         <button class="btn btn-ghost btn-sm" data-editstudent="${s.id}">${ic('edit', 14)} Edit Details</button>
       </div>
@@ -213,6 +214,28 @@ function modalStudentProfile(id) {
           <button class="btn btn-rust btn-xs" data-delpayment="${s.id}:${p.id}">Void</button>
         </div>
       </div>`).join('') : emptyState(ic('receipt', 24), 'No payments recorded yet', 'Record full or partial installments to build a payment ledger.')}
+
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);">Installment / EMI Plan</div>
+          ${f.balance > 0 ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:11.5px;color:var(--ink-muted);align-self:center;">Split balance:</span>
+            ${[2, 3, 4].map((n) => `<button type="button" class="btn btn-ghost btn-xs" data-splitinst="${s.id}:${n}">${n} EMIs</button>`).join('')}
+          </div>` : ''}
+        </div>
+        ${(s.installments && s.installments.length) ? s.installments.map((inst) => `<div class="list-row">
+          <div>
+            <div class="name">${esc(inst.label)} <span class="mono" style="margin-left:6px;">${fmtMoney(inst.amount)}</span></div>
+            <div class="submeta">Due ${fmtDate(inst.dueDate)}${inst.paid && inst.paidDate ? ' · Paid ' + fmtDate(inst.paidDate) : ''}</div>
+          </div>
+          <div class="row-actions">
+            ${inst.paid
+              ? `<span class="stamp stamp-paid">Paid</span>`
+              : `<button type="button" class="btn btn-sage btn-xs" data-payinst="${s.id}:${inst.id}">${ic('check', 12)} Mark Paid</button>`}
+            <button type="button" class="icon-btn danger" title="Delete installment" data-delinst="${s.id}:${inst.id}">${ic('trash', 13)}</button>
+          </div>
+        </div>`).join('') : `<div style="font-size:12.5px;color:var(--ink-muted);">No installment schedule set.${f.balance > 0 ? ' Split the remaining balance into 2, 3, or 4 monthly EMIs above.' : ''}</div>`}
+      </div>
     ` : ''}
 
     ${ui.profileTab === 'tests' ? `
@@ -454,6 +477,7 @@ function modalEnterMarks() {
 function modalTestReport() {
   const d = ui.testReport;
   if (!d) return '';
+  const aiLang = d.aiLang || 'English';
   return modalWrap('Test Report', `
     ${d.status === 'generating' ? `<p style="color:var(--ink-muted);">${esc(d.statusText || 'Building PDF…')}</p>` : ''}
     ${d.status === 'ready' ? `
@@ -462,13 +486,23 @@ function modalTestReport() {
         ${statCard('Strong Topics', d.strong.length, '', 'check', 'success')}
         ${statCard('Weak Topics', d.weak.length, '', 'alert', 'danger')}
       </div>
+      <div class="card section-gap" style="padding:12px;background:var(--bg);box-shadow:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span style="font-size:12px;font-weight:700;color:var(--brand);display:inline-flex;align-items:center;gap:5px;">${ic('sparkles', 14)} AI Feedback &amp; 2-Week Plan</span>
+          <select id="repAiLang" class="input-inline" style="padding:5px 8px;font-size:12px;width:auto;">
+            ${['English', 'Hinglish', 'Hindi'].map((l) => `<option value="${l}" ${aiLang === l ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm btn-full" id="genAiFeedbackBtn" ${d.aiBusy ? 'disabled' : ''}>${d.aiBusy ? 'Generating AI Plan…' : `${ic('sparkles', 13)} ${d.aiFeedback ? 'Regenerate' : 'Generate'} AI 2-Week Plan`}</button>
+        ${d.aiFeedback ? `<div style="margin-top:10px;padding:10px;border-radius:8px;background:var(--surface);border:1px solid var(--border);max-height:170px;overflow-y:auto;white-space:pre-wrap;font-size:12px;line-height:1.5;color:var(--ink-soft);">${esc(d.aiFeedback)}</div>` : `<div style="font-size:11.5px;color:var(--ink-muted);margin-top:6px;">${isAiConfigured() ? 'Includes personalized Gemini notes directly inside the downloaded PDF.' : 'Connect a Gemini key in AI Studio → Setup for AI-written plans, or generates a structured local study plan offline.'}</div>`}
+      </div>
       <div style="display:grid;gap:8px;">
         <button class="btn btn-primary btn-full" id="downloadReportBtn">${ic('download', 14)} Download PDF</button>
         <button class="btn btn-ghost btn-full" id="shareReportBtn">${ic('share', 14)} Share PDF to WhatsApp</button>
       </div>
     ` : ''}
     ${d.status === 'error' ? `<div class="err-box show">${esc(d.errorText || 'Failed to build PDF.')}</div>` : ''}
-  `);
+  `, true);
 }
 
 function modalLead(editing) {

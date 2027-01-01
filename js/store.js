@@ -164,6 +164,7 @@ function ensureAccountShape(a) {
         });
       }
     }
+    if (!Array.isArray(s.installments)) s.installments = [];
     if (s.discount == null) s.discount = 0;
     if (s.rollNo == null) s.rollNo = '';
     if (s.classLevel == null) s.classLevel = '';
@@ -226,7 +227,15 @@ let ui = {
   paymentStudentId: null,
   broadcastDraft: { audience: 'all', batchId: '', templateKey: 'broadcast', message: '' },
   templateLang: 'en',
-  portalSnapshot: null
+  portalSnapshot: null,
+  aiTab: 'ask',
+  aiBusy: false,
+  aiChat: [],
+  aiRiskFilter: 'All',
+  aiWorksheet: null,
+  aiOcr: null,
+  aiCopy: null,
+  aiVoice: null
 };
 
 function acct() { return state.currentKey ? state.accounts[state.currentKey] : null; }

@@ -1,0 +1,159 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection: users/{userId}
+//     uid: string (required, immutable, == userId == request.auth.uid)
+//     displayName: string (required, <= 100)
+//     email: string (required, valid email <= 320, immutable)
+//     role: string (required, 'owner' or 'teacher', immutable after create)
+//     createdAt: timestamp (required, immutable)
+//
+//   Collection: centres/{ownerUid}
+//     ownerUid: string (required, immutable, == ownerUid == request.auth.uid)
+//     name: string (required, 1..120)
+//     currency: string (optional, <= 8)
+//     phone: string (optional, <= 32)
+//     address: string (optional, <= 300)
+//     upiId: string (optional, <= 100)
+//     updatedAt: timestamp (required)
+//
+//   Subcollections under centres/{ownerUid}/{subcollection}/{docId}:
+//     Allowed subcollections: batches, students, attendance, holidays, homework, tests, testScores, expenses, leads, staff
+//     Every doc requires ownerUid == ownerUid (immutable) and <= 40 keys.
+//
+// Access Matrix:
+//   users/{userId}: get/list/create/update/delete -> owner only (request.auth.uid == userId)
+//   centres/{ownerUid}: get/list/create/update/delete -> owner only (request.auth.uid == ownerUid)
+//   centres/{ownerUid}/{col}/{docId}: get/list/create/update/delete -> owner only (request.auth.uid == ownerUid)
+//   All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(ownerUid) {
+      return isAuthenticated() && request.auth.uid == ownerUid;
+    }
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+    function isValidEmail(email) {
+      return email is string && email.size() <= 320 && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'displayName', 'email', 'role', 'createdAt'])
+        && hasOnlyAllowedFields(['uid', 'displayName', 'email', 'role', 'createdAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isValidEmail(data.email)
+        && data.role in ['owner', 'teacher']
+        && data.createdAt is timestamp;
+    }
+    function isValidCentre(data) {
+      return hasRequiredFields(['ownerUid', 'name', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerUid', 'name', 'currency', 'phone', 'address', 'upiId', 'receiptPrefix', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.get('currency', '') is string && data.get('currency', '').size() <= 8
+        && data.get('phone', '') is string && data.get('phone', '').size() <= 32
+        && data.get('address', '') is string && data.get('address', '').size() <= 300
+        && data.get('upiId', '') is string && data.get('upiId', '').size() <= 100
+        && data.get('receiptPrefix', '') is string && data.get('receiptPrefix', '').size() <= 16
+        && data.updatedAt is timestamp;
+    }
+    function isValidStudent(data) {
+      return hasRequiredFields(['ownerUid', 'name'])
+        && hasOnlyAllowedFields(['ownerUid', 'name', 'rollNo', 'batchId', 'classLevel', 'parentName', 'parentWhatsapp', 'tags', 'feeAmount', 'discount', 'durationMonths', 'paymentDate', 'deadlineDate', 'joinDate', 'payments', 'installments', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.get('rollNo', '') is string && data.get('rollNo', '').size() <= 40
+        && data.get('batchId', '') is string && data.get('batchId', '').size() <= 64
+        && data.get('classLevel', '') is string && data.get('classLevel', '').size() <= 60
+        && data.get('parentName', '') is string && data.get('parentName', '').size() <= 120
+        && data.get('parentWhatsapp', '') is string && data.get('parentWhatsapp', '').size() <= 24
+        && data.get('tags', []) is list && data.get('tags', []).size() <= 20
+        && data.get('feeAmount', 0) is number && data.get('feeAmount', 0) >= 0 && data.get('feeAmount', 0) <= 10000000
+        && data.get('discount', 0) is number && data.get('discount', 0) >= 0 && data.get('discount', 0) <= 10000000
+        && data.get('payments', []) is list && data.get('payments', []).size() <= 200
+        && data.get('installments', []) is list && data.get('installments', []).size() <= 24;
+    }
+    function isValidBatch(data) {
+      return hasRequiredFields(['ownerUid', 'name'])
+        && hasOnlyAllowedFields(['ownerUid', 'name', 'subject', 'days', 'startTime', 'endTime', 'room', 'teacherId', 'monthlyFee', 'syllabus', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.get('subject', '') is string && data.get('subject', '').size() <= 80
+        && data.get('days', []) is list && data.get('days', []).size() <= 7
+        && data.get('room', '') is string && data.get('room', '').size() <= 60
+        && data.get('syllabus', []) is list && data.get('syllabus', []).size() <= 120;
+    }
+    function isValidGenericCentreDoc(data) {
+      return hasRequiredFields(['ownerUid'])
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.keys().size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'owner'
+        && request.resource.data.email == request.auth.token.email
+        && request.auth.token.email_verified == true
+        && isValidUser(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidUser(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'email', 'role', 'createdAt']);
+    }
+
+    match /centres/{ownerUid} {
+      allow get, list, delete: if isOwner(ownerUid);
+      allow create: if isOwner(ownerUid)
+        && request.resource.data.ownerUid == ownerUid
+        && isValidCentre(request.resource.data);
+      allow update: if isOwner(ownerUid)
+        && isValidCentre(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerUid']);
+
+      match /students/{studentId} {
+        allow get, list, delete: if isOwner(ownerUid);
+        allow create: if isOwner(ownerUid)
+          && request.resource.data.ownerUid == ownerUid
+          && isValidStudent(request.resource.data);
+        allow update: if isOwner(ownerUid)
+          && isValidStudent(request.resource.data)
+          && areImmutableFieldsUnchanged(['ownerUid']);
+      }
+
+      match /batches/{batchId} {
+        allow get, list, delete: if isOwner(ownerUid);
+        allow create: if isOwner(ownerUid)
+          && request.resource.data.ownerUid == ownerUid
+          && isValidBatch(request.resource.data);
+        allow update: if isOwner(ownerUid)
+          && isValidBatch(request.resource.data)
+          && areImmutableFieldsUnchanged(['ownerUid']);
+      }
+
+      match /{col}/{docId} {
+        allow get, list, delete: if isOwner(ownerUid)
+          && col in ['attendance', 'holidays', 'homework', 'tests', 'testScores', 'expenses', 'leads', 'staff'];
+        allow create: if isOwner(ownerUid)
+          && col in ['attendance', 'holidays', 'homework', 'tests', 'testScores', 'expenses', 'leads', 'staff']
+          && request.resource.data.ownerUid == ownerUid
+          && isValidGenericCentreDoc(request.resource.data);
+        allow update: if isOwner(ownerUid)
+          && col in ['attendance', 'holidays', 'homework', 'tests', 'testScores', 'expenses', 'leads', 'staff']
+          && isValidGenericCentreDoc(request.resource.data)
+          && areImmutableFieldsUnchanged(['ownerUid']);
+      }
+    }
+  }
+}
