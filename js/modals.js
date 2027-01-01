@@ -98,7 +98,16 @@ function modalStudent(editing) {
         <div class="field"><label>Parent Name</label><input id="sParentName" placeholder="e.g. Rajesh Sharma" value="${esc(editing ? editing.parentName : (leadPrefill ? leadPrefill.parentName : ''))}"/></div>
         <div class="field"><label>Parent WhatsApp (with country code)</label><input id="sWhatsapp" placeholder="919876543210" value="${esc(editing ? editing.parentWhatsapp : (leadPrefill ? leadPrefill.phone : ''))}"/></div>
       </div>
-      <div class="field"><label>Tags (comma separated)</label><input id="sTags" placeholder="Morning, Board Exam, Scholarship" value="${esc(editing ? (editing.tags || []).join(', ') : '')}"/></div>
+      <div class="field-row-3">
+        <div class="field"><label>Tags (comma separated)</label><input id="sTags" placeholder="Morning, Board Exam" value="${esc(editing ? (editing.tags || []).join(', ') : '')}"/></div>
+        <div class="field"><label>Date of Birth (for wishes)</label><input id="sDob" type="date" value="${esc(editing ? (editing.dob || '') : '')}"/></div>
+        <div class="field"><label>Referred By</label>
+          <select id="sReferredBy">
+            <option value="">— None —</option>
+            ${acct().students.filter((x) => !editing || x.id !== editing.id).map((x) => `<option value="${x.id}" ${editing && editing.referredBy === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
       ${!isTeacherMode() ? `
         <div class="field-row-3">
           <div class="field"><label>Course Fee (${esc(currency())})</label><input id="sFee" type="number" min="0" value="${esc(defFee)}"/></div>
@@ -147,10 +156,16 @@ function modalStudentProfile(id) {
   const baseUrl = window.location.href.split('#')[0];
   const portalUrl = snap ? `${baseUrl}#parent=${encodeSnapshot(snap)}` : '';
 
+  const siblings = (typeof getSiblings === 'function') ? getSiblings(s) : [];
+  const family = (typeof familyFeeSummary === 'function') ? familyFeeSummary(s) : { members: [s], totalBalance: f.balance };
+  const stuCalls = (a.callLogs || []).filter((c) => c.studentId === s.id).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
+  const referredByStu = s.referredBy ? studentById(s.referredBy) : null;
+
   const tabs = [
     { id: 'overview', label: 'Overview' },
     ...(!teacher ? [{ id: 'payments', label: `Payments (${f.payments.length})` }] : []),
     { id: 'tests', label: `Tests (${hist.length})` },
+    { id: 'calls', label: `Calls (${stuCalls.length})` },
     { id: 'portal', label: 'Parent Link' }
   ];
   if (teacher && ui.profileTab === 'payments') ui.profileTab = 'overview';
@@ -163,7 +178,7 @@ function modalStudentProfile(id) {
           ${esc(b ? b.name : 'Unassigned')}${s.rollNo ? ' · Roll ' + esc(s.rollNo) : ''}${s.classLevel ? ' · ' + esc(s.classLevel) : ''}
         </div>
         <div style="font-size:12px;color:var(--ink-muted);">
-          ${s.parentName ? 'Parent: ' + esc(s.parentName) : ''}${s.parentWhatsapp ? ' · ' + esc(s.parentWhatsapp) : ''}
+          ${s.parentName ? 'Parent: ' + esc(s.parentName) : ''}${s.parentWhatsapp ? ' · ' + esc(s.parentWhatsapp) : ''}${s.dob ? ' · DOB ' + fmtDateShort(s.dob) : ''}${referredByStu ? ' · Ref: ' + esc(referredByStu.name) : ''}
         </div>
         ${(s.tags && s.tags.length) ? `<div class="tags-inline">${s.tags.map((tg) => `<span class="pill-chip">${esc(tg)}</span>`).join('')}</div>` : ''}
       </div>
@@ -179,6 +194,13 @@ function modalStudentProfile(id) {
         ${statCard('Absent', att.absent, '', 'x', 'danger')}
         ${statCard('Attendance', `${att.pct}%`, '', 'checkSquare', '')}
       </div>
+      ${siblings.length ? `<div class="list-row" style="margin-bottom:14px;background:var(--brand-soft);border-color:#C7D2FE;">
+        <div>
+          <div class="name" style="color:var(--brand-dark);">Family / Siblings Linked (${family.members.length})</div>
+          <div class="submeta">${esc(family.members.map((m) => m.name).join(' · '))}${!teacher ? ` · Combined balance: <strong>${fmtMoney(family.totalBalance)}</strong>` : ''}</div>
+        </div>
+        ${(!teacher && s.parentWhatsapp) ? `<a class="btn btn-wa btn-xs" href="${waLink(s.parentWhatsapp, 'Namaste ' + (s.parentName || 'Parent') + ', combined fee update for ' + family.members.map((m) => m.name + ' (' + fmtMoney(studentFeeSummary(m).balance) + ')').join(', ') + '. Total pending: ' + fmtMoney(family.totalBalance) + '. — ' + a.name)}" target="_blank" rel="noopener">${ic('wa', 12)} Family Reminder</a>` : ''}
+      </div>` : ''}
       <div style="margin-bottom:14px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:7px;">Last 30 Days</div>
         <div class="strip">${strip30.map((x) => `<div class="dot ${x.cls}" title="${esc(x.title)}"></div>`).join('')}</div>
@@ -251,6 +273,29 @@ function modalStudentProfile(id) {
         <div><div class="name">${esc(h.name)}</div><div class="submeta">${fmtDate(h.date)} · ${h.total}/${h.maxTotal}</div></div>
         <span class="pct-badge ${h.pct >= 80 ? 'pct-good' : h.pct >= 50 ? 'pct-mid' : 'pct-low'}">${h.pct}%</span>
       </div>`).join('')}
+    ` : ''}
+
+    ${ui.profileTab === 'calls' ? `
+      <form id="callLogForm" style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+        <div class="field-row">
+          <div class="field" style="margin-bottom:8px;"><label>Log Type</label>
+            <select id="clKind"><option>Call</option><option>PTM</option><option>Fee Promise</option><option>Complaint</option><option>Praise</option></select>
+          </div>
+          <div class="field" style="margin-bottom:8px;"><label>Follow-up Date (optional)</label><input id="clFollow" type="date"/></div>
+        </div>
+        <div class="field" style="margin-bottom:8px;"><label>Summary / Promise Note</label><input id="clSummary" required placeholder="e.g. Father will clear ₹2,500 on Friday..."/></div>
+        <button type="submit" class="btn btn-primary btn-sm" data-clstudent="${s.id}">${ic('plus', 13)} Save Call / PTM Note</button>
+      </form>
+      ${stuCalls.length ? stuCalls.map((c) => `<div class="list-row">
+        <div style="min-width:0;flex:1;">
+          <div class="name">${esc(c.kind)} <span style="font-size:11.5px;color:var(--ink-muted);font-weight:400;">· ${fmtDateShort(c.date)}</span></div>
+          <div class="submeta">${esc(c.summary)}${c.followUpDate ? ` · Follow-up: ${fmtDateShort(c.followUpDate)}` : ''}</div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn ${c.resolved ? 'btn-ghost' : 'btn-sage'} btn-xs" data-togglecall="${c.id}">${c.resolved ? 'Reopen' : 'Done'}</button>
+          <button type="button" class="icon-btn danger" data-delcall="${c.id}">${ic('trash', 13)}</button>
+        </div>
+      </div>`).join('') : emptyState(ic('phone', 22), 'No calls or PTM notes yet', 'Log parent conversations, fee promises, or meeting feedback here.')}
     ` : ''}
 
     ${ui.profileTab === 'portal' ? `
@@ -552,7 +597,16 @@ function modalStaff(editing) {
       <div class="field-row-3">
         <div class="field"><label>Subject</label><input id="stSubject" placeholder="Physics" value="${esc(editing ? editing.subject : '')}"/></div>
         <div class="field"><label>Phone</label><input id="stPhone" placeholder="91..." value="${esc(editing ? editing.phone : '')}"/></div>
+        <div class="field"><label>Pay Structure</label>
+          <select id="stPayType">
+            <option value="monthly" ${!editing || (editing.payType || 'monthly') === 'monthly' ? 'selected' : ''}>Fixed Monthly</option>
+            <option value="lecture" ${editing && editing.payType === 'lecture' ? 'selected' : ''}>Per Lecture</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
         <div class="field"><label>Monthly Salary (${esc(currency())})</label><input id="stSalary" type="number" min="0" value="${esc(editing && editing.salary ? editing.salary : '')}"/></div>
+        <div class="field"><label>Per-Lecture Rate (${esc(currency())})</label><input id="stLecRate" type="number" min="0" value="${esc(editing && editing.perLectureRate ? editing.perLectureRate : '')}"/></div>
       </div>
       <div class="field">
         <label>Assigned Batches (for Teacher preview mode)</label>

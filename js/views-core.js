@@ -165,6 +165,7 @@ function getNavGroups() {
         { id: 'attendance', label: 'Attendance', ic: 'checkSquare' },
         { id: 'homework', label: 'Homework', ic: 'book' },
         { id: 'tests', label: 'Tests', ic: 'award' },
+        { id: 'ops', label: 'Centre Ops', ic: 'briefcase' },
         { id: 'ai', label: 'AI Studio', ic: 'sparkles', badge: highRiskCount || '' }
       ]
     }
@@ -219,7 +220,7 @@ function renderShell() {
       <div class="brand-header">
         <div class="brand-mark">${logoHtml}</div>
         <div class="brand-text">
-          <div class="brand-name">CoachingPro</div>
+          <div class="brand-name">CoachingPro <span style="font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);padding:1px 5px;border-radius:6px;vertical-align:middle;">v5.0</span></div>
           <div class="centre-name">${esc(a.name)}</div>
         </div>
       </div>
@@ -238,7 +239,7 @@ function renderShell() {
           <div class="u-av">${esc(initials)}</div>
           <div style="min-width:0;">
             <div class="u-role">${teacher ? esc(st ? st.name : 'Teacher') : 'Owner'}</div>
-            <div class="u-mode">${teacher ? 'Teacher preview' : 'Local Mode · Backup'}</div>
+            <div class="u-mode">${teacher ? 'Teacher preview' : 'Local Mode · v5.0'}</div>
           </div>
         </div>
         <button class="btn btn-ghost btn-sm logout-btn" id="logoutBtn">${ic('logout', 14)} Log Out</button>
@@ -248,7 +249,10 @@ function renderShell() {
     <div class="content-wrap">
       <div class="mobile-topbar">
         <div class="brand"><div class="mark">${ic('brand', 15)}</div>${esc(a.name)}</div>
-        <button class="btn btn-ghost btn-sm" id="menuBtn" aria-label="Open Menu">${ic('menu', 16)}</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-ghost btn-sm" id="openCmdBtnMob" aria-label="Search">${ic('search', 15)}</button>
+          <button class="btn btn-ghost btn-sm" id="menuBtn" aria-label="Open Menu">${ic('menu', 16)}</button>
+        </div>
       </div>
       ${teacher ? `<div class="role-banner">
         <span>Previewing as Teacher (${esc(st ? st.name : 'Assigned Batches')}) — Finance, Enquiries &amp; Settings are hidden.</span>
@@ -260,6 +264,7 @@ function renderShell() {
           <div class="subtitle">${fmtDate(todayStr())} · ${todayDay} · ${visibleBatches().length} active batch${visibleBatches().length === 1 ? '' : 'es'}</div>
         </div>
         <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm" id="openCmdBtn">${ic('search', 14)} Search <span style="opacity:.55;font-size:11px;margin-left:2px;">⌘K</span></button>
           <button class="btn btn-ghost btn-sm" id="dashMarkAtt">${ic('checkSquare', 14)} Mark Attendance</button>
           ${!teacher ? `<button class="btn btn-ghost btn-sm" id="dashRecordFee">${ic('wallet', 14)} Record Fee</button>` : ''}
           <button class="btn btn-primary btn-sm" id="dashAddStudent">${ic('plus', 14)} Add Student</button>
@@ -273,7 +278,8 @@ function renderShell() {
       <button type="button" class="bnav-item" id="bnavMore">${ic('menu', 19)}<span>More</span></button>
     </nav>
   </div>
-  ${renderModals()}`;
+  ${renderModals()}
+  ${renderCommandPalette()}`;
 }
 
 function renderScreen() {
@@ -289,6 +295,7 @@ function renderScreen() {
     case 'attendance': return renderAttendance();
     case 'homework': return renderHomework();
     case 'tests': return ui.activeTest ? renderTestDetail(ui.activeTest) : renderTests();
+    case 'ops': return renderCentreOps();
     case 'ai': return renderAiStudio();
     case 'leads': return renderLeads();
     case 'broadcast': return renderBroadcast();
@@ -329,6 +336,8 @@ function renderDashboard() {
   )) : [];
 
   const dropFlags = attendanceTrendFlags(null);
+  const bdays = (typeof todaysBirthdays === 'function') ? todaysBirthdays() : [];
+  const callDues = !teacher && (typeof pendingFollowUpCalls === 'function') ? pendingFollowUpCalls() : [];
   const todayDay = WEEKDAYS[new Date().getDay()];
   const todaysClasses = batches
     .filter((b) => (b.days || []).includes(todayDay))
@@ -346,25 +355,41 @@ function renderDashboard() {
       : statCard(`Net Profit (${monthLabel(thisMonth).split(' ')[0]})`, fmtMoney(fin.profit), `${fmtMoney(feeStats.pendingAmount)} fees pending`, fin.profit >= 0 ? 'trendUp' : 'trendDown', fin.profit >= 0 ? '' : 'danger')}
   </div>
 
-  ${(upcomingFees.length || overdueLeads.length || dropFlags.length) ? `
-  <div class="grid ${(!teacher && (upcomingFees.length || overdueLeads.length) && dropFlags.length) ? 'grid-2' : ''} section-gap">
-    ${(upcomingFees.length || overdueLeads.length) ? `<div class="alert-banner">
+  ${(upcomingFees.length || overdueLeads.length || dropFlags.length || bdays.length || callDues.length) ? `
+  <div class="grid ${((upcomingFees.length || overdueLeads.length || callDues.length) && (dropFlags.length || bdays.length)) ? 'grid-2' : ''} section-gap">
+    ${(upcomingFees.length || overdueLeads.length || callDues.length) ? `<div class="alert-banner">
       <h3><span class="stat-ic warning" style="width:26px;height:26px;">${ic('alert', 14)}</span> Action Needed Today</h3>
       ${upcomingFees.slice(0, 4).map((s) => `<div class="alert-item">
         <span><strong>${esc(s.name)}</strong> <span style="color:var(--ink-muted);">· fee due ${fmtDateShort(s.deadlineDate)}</span></span>
         <span class="mono" style="font-size:12px;font-weight:600;color:var(--warning);">${daysToDeadline(s)}d left</span>
       </div>`).join('')}
+      ${callDues.slice(0, 3).map((c) => {
+        const st = studentById(c.studentId);
+        return `<div class="alert-item">
+          <span><strong>${esc(st ? st.name : 'Student')}</strong> <span style="color:var(--ink-muted);">· ${esc(c.kind)}: ${esc(String(c.summary || '').slice(0, 42))}</span></span>
+          <button class="btn btn-ghost btn-xs" data-openstudent="${c.studentId}">Open</button>
+        </div>`;
+      }).join('')}
       ${overdueLeads.slice(0, 3).map((l) => `<div class="alert-item">
         <span><strong>${esc(l.name)}</strong> <span style="color:var(--ink-muted);">· ${esc(l.status)}</span></span>
         <button class="btn btn-ghost btn-xs" data-nav="leads">Open ${ic('arrowRight', 12)}</button>
       </div>`).join('')}
     </div>` : ''}
-    ${dropFlags.length ? `<div class="alert-banner">
-      <h3><span class="stat-ic danger" style="width:26px;height:26px;">${ic('alert', 14)}</span> Attendance Dropping (${dropFlags.length})</h3>
-      ${dropFlags.slice(0, 4).map((f) => `<div class="alert-item">
-        <span><strong>${esc(f.name)}</strong> <span style="color:var(--ink-muted);">· ${esc(batchById(f.batchId)?.name || '')}</span></span>
-        <span class="mono" style="font-size:12px;font-weight:600;color:var(--danger);">${f.priorPct !== null ? f.priorPct + '% → ' : ''}${f.recentPct}%</span>
-      </div>`).join('')}
+    ${(dropFlags.length || bdays.length) ? `<div class="alert-banner">
+      ${bdays.length ? `
+        <h3 style="margin-bottom:8px;"><span class="stat-ic" style="width:26px;height:26px;">${ic('gift', 14)}</span> Birthdays Today (${bdays.length})</h3>
+        ${bdays.map((s) => `<div class="alert-item">
+          <span><strong>${esc(s.name)}</strong> <span style="color:var(--ink-muted);">· ${esc(batchById(s.batchId)?.name || '')}</span></span>
+          ${s.parentWhatsapp ? `<a class="btn btn-wa btn-xs" href="${waLink(s.parentWhatsapp, 'Happy Birthday ' + s.name + '! Wishing you a wonderful year of learning and success. — ' + a.name)}" target="_blank" rel="noopener">${ic('wa', 12)} Wish</a>` : `<span class="pill-chip brand">Today</span>`}
+        </div>`).join('')}
+      ` : ''}
+      ${dropFlags.length ? `
+        <h3 style="${bdays.length ? 'margin-top:12px;' : ''}"><span class="stat-ic danger" style="width:26px;height:26px;">${ic('alert', 14)}</span> Attendance Dropping (${dropFlags.length})</h3>
+        ${dropFlags.slice(0, 4).map((f) => `<div class="alert-item">
+          <span><strong>${esc(f.name)}</strong> <span style="color:var(--ink-muted);">· ${esc(batchById(f.batchId)?.name || '')}</span></span>
+          <span class="mono" style="font-size:12px;font-weight:600;color:var(--danger);">${f.priorPct !== null ? f.priorPct + '% → ' : ''}${f.recentPct}%</span>
+        </div>`).join('')}
+      ` : ''}
     </div>` : ''}
   </div>` : ''}
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coachingpro-v4.0.1';
+const CACHE_NAME = 'coachingpro-v5.0.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const APP_SHELL = [
   './js/views-ops.js',
   './js/views-grow.js',
   './js/views-ai.js',
+  './js/views-v5.js',
   './js/modals.js',
   './js/app.js'
 ];

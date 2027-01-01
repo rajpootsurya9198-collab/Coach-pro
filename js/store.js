@@ -117,6 +117,15 @@ function ensureAccountShape(a) {
   if (!Array.isArray(a.expenses)) a.expenses = [];
   if (!Array.isArray(a.leads)) a.leads = [];
   if (!Array.isArray(a.staff)) a.staff = [];
+  if (!Array.isArray(a.lectures)) a.lectures = [];
+  if (!Array.isArray(a.payroll)) a.payroll = [];
+  if (!Array.isArray(a.kitItems)) a.kitItems = [];
+  if (!Array.isArray(a.kitIssues)) a.kitIssues = [];
+  if (!Array.isArray(a.leaves)) a.leaves = [];
+  if (!Array.isArray(a.extraClasses)) a.extraClasses = [];
+  if (!Array.isArray(a.notes)) a.notes = [];
+  if (!Array.isArray(a.quizzes)) a.quizzes = [];
+  if (!Array.isArray(a.callLogs)) a.callLogs = [];
   if (!a.autoSend) a.autoSend = { enabled: false, time: '18:00', lastTriggeredDate: null };
   if (!a.settings) a.settings = {};
   a.settings = Object.assign({
@@ -128,11 +137,22 @@ function ensureAccountShape(a) {
     upiId: '',
     receiptPrefix: 'CP-',
     nextReceiptSeq: 1,
-    logoDataUrl: ''
+    logoDataUrl: '',
+    gstEnabled: false,
+    gstin: '',
+    gstRate: 18,
+    sacCode: '9992',
+    gstMode: 'CGST+SGST'
   }, a.settings);
   if (!a.templates) a.templates = Object.assign({}, TEMPLATE_PRESETS.en);
   else a.templates = Object.assign({}, TEMPLATE_PRESETS.en, a.templates);
   if (!a.rolePreview) a.rolePreview = { mode: 'owner', staffId: null };
+
+  // Migrate staff
+  a.staff.forEach((st) => {
+    if (!st.payType) st.payType = 'monthly';
+    if (st.perLectureRate == null) st.perLectureRate = 0;
+  });
 
   // Migrate batches
   a.batches.forEach((b) => {
@@ -170,6 +190,8 @@ function ensureAccountShape(a) {
     if (s.classLevel == null) s.classLevel = '';
     if (s.parentName == null) s.parentName = '';
     if (s.joinDate == null) s.joinDate = s.paymentDate || todayStr();
+    if (s.dob == null) s.dob = '';
+    if (s.referredBy == null) s.referredBy = '';
   });
 
   return a;
@@ -235,7 +257,19 @@ let ui = {
   aiWorksheet: null,
   aiOcr: null,
   aiCopy: null,
-  aiVoice: null
+  aiVoice: null,
+  opsTab: 'payroll',
+  opsMonth: monthKeyOf(todayStr()),
+  cmdOpen: false,
+  cmdQuery: '',
+  qrScanLog: [],
+  qrStatus: 'present',
+  quizSnapshot: null,
+  quizRun: null,
+  importPreview: null,
+  notesBatch: '',
+  kitSelItem: '',
+  quizDraft: null
 };
 
 function acct() { return state.currentKey ? state.accounts[state.currentKey] : null; }
@@ -726,6 +760,15 @@ function importBackupJson(rawText, mode = 'replace') {
     mergeById(a.expenses, clean.expenses);
     mergeById(a.leads, clean.leads);
     mergeById(a.staff, clean.staff);
+    mergeById(a.lectures, clean.lectures);
+    mergeById(a.payroll, clean.payroll);
+    mergeById(a.kitItems, clean.kitItems);
+    mergeById(a.kitIssues, clean.kitIssues);
+    mergeById(a.leaves, clean.leaves);
+    mergeById(a.extraClasses, clean.extraClasses);
+    mergeById(a.notes, clean.notes);
+    mergeById(a.quizzes, clean.quizzes);
+    mergeById(a.callLogs, clean.callLogs);
     Object.assign(a.attendance, clean.attendance);
     Object.assign(a.holidays, clean.holidays);
     Object.assign(a.testScores, clean.testScores);
@@ -966,6 +1009,81 @@ function seedDemoDataIntoAccount(a) {
     { id: 'l3', name: 'Karan Malhotra', parentName: 'Suresh Malhotra', phone: '919811112203', classInterest: 'JEE Foundation', targetBatchId: b3, source: 'Walk-in', demoDate: '', followUpDate: shiftDate(2), status: 'New', notes: 'Wants scholarship test details', createdAt: todayStr() },
     { id: 'l4', name: 'Nandini Rao', parentName: 'Geeta Rao', phone: '919811112204', classInterest: 'Class 10', targetBatchId: b1, source: 'Phone Call', demoDate: shiftDate(-3), followUpDate: shiftDate(1), status: 'Contacted', notes: 'Will confirm after school exams', createdAt: shiftDate(-7) }
   ];
+
+  // v5 Demo Enhancements: Sibling phone link (Aarav s1 & Ananya s4 share same family number for demo), birthday today, referral
+  const todayMD = todayStr().slice(5);
+  const sAarav = a.students.find((x) => x.id === 's1');
+  const sDiya = a.students.find((x) => x.id === 's2');
+  const sRohan = a.students.find((x) => x.id === 's3');
+  const sAnanya = a.students.find((x) => x.id === 's4');
+  if (sAarav) sAarav.dob = `2011-${todayMD}`;
+  if (sAnanya) { sAnanya.parentWhatsapp = '919876543210'; sAnanya.parentName = 'Rajesh Sharma'; sAnanya.dob = '2011-08-19'; }
+  if (sDiya) sDiya.referredBy = 's1';
+  if (sRohan) sRohan.dob = '2011-03-14';
+
+  // Faculty pay types & lecture logs
+  a.staff[0].payType = 'monthly'; a.staff[0].perLectureRate = 0;
+  a.staff[1].payType = 'lecture'; a.staff[1].perLectureRate = 650;
+  a.lectures = [
+    { id: uid(), staffId: t2, batchId: b2, date: todayStr(), count: 2, rate: 650, topic: 'Current Electricity Numericals', note: '' },
+    { id: uid(), staffId: t2, batchId: b2, date: todayStr(), count: 1, rate: 650, topic: 'Kirchhoff Loop Rule', note: '' },
+    { id: uid(), staffId: t2, batchId: b3, date: shiftDate(0), count: 2, rate: 650, topic: 'Vectors Doubt Session', note: '' },
+    { id: uid(), staffId: t2, batchId: b2, date: shiftDate(-1), count: 1, rate: 650, topic: 'Meter Bridge Practical', note: '' }
+  ];
+  a.payroll = [];
+
+  // Study Kit Inventory & Issued status
+  const k1 = 'kit_mod10', k2 = 'kit_phy12', k3 = 'kit_bag';
+  a.kitItems = [
+    { id: k1, name: 'Class 10 Maths Module Set', category: 'Books', totalStock: 25, unitCost: 320 },
+    { id: k2, name: 'Class 12 Physics Booklet', category: 'Books', totalStock: 18, unitCost: 380 },
+    { id: k3, name: 'Coaching Backpack / Tote', category: 'Uniform / Kit', totalStock: 12, unitCost: 450 }
+  ];
+  a.kitIssues = [
+    { id: uid(), itemId: k1, studentId: 's1', date: shiftDate(-20), qty: 1, status: 'issued' },
+    { id: uid(), itemId: k1, studentId: 's2', date: shiftDate(-18), qty: 1, status: 'issued' },
+    { id: uid(), itemId: k2, studentId: 's5', date: shiftDate(-15), qty: 1, status: 'issued' },
+    { id: uid(), itemId: k3, studentId: 's1', date: shiftDate(-20), qty: 1, status: 'issued' }
+  ];
+
+  // Planned Leaves & Extra Classes
+  a.leaves = [
+    { id: uid(), studentId: 's8', fromDate: shiftDate(1), toDate: shiftDate(3), reason: 'Family wedding out of station', approved: true }
+  ];
+  a.extraClasses = [
+    { id: uid(), batchId: b1, staffId: t1, date: shiftDate(1), type: 'Extra Revision', startTime: '10:00', topic: 'Quadratics Board PYQs', note: 'Bring previous worksheet' },
+    { id: uid(), batchId: b2, staffId: t2, date: shiftDate(-2), type: 'Substitute', startTime: '17:00', topic: 'Optics Intro', note: 'Covered evening slot' }
+  ];
+
+  // Batch Notes & Lecture Links Library
+  a.notes = [
+    { id: uid(), batchId: b1, chapter: 'Quadratic Equations', title: 'Formula Sheet & Solved Examples (PDF)', type: 'PDF / Drive', url: 'https://ncert.nic.in/', addedDate: shiftDate(-7) },
+    { id: uid(), batchId: b1, chapter: 'Arithmetic Progressions', title: 'One-Shot Revision Lecture', type: 'Video', url: 'https://www.youtube.com/', addedDate: shiftDate(-3) },
+    { id: uid(), batchId: b2, chapter: 'Current Electricity', title: 'Kirchhoff Law Practice Set', type: 'Worksheet', url: 'https://ncert.nic.in/', addedDate: shiftDate(-5) }
+  ];
+
+  // Sample Shareable Self-Grading MCQ Quiz
+  a.quizzes = [
+    {
+      id: 'qz_quad',
+      batchId: b1,
+      title: 'Quadratics Quick Drill',
+      durationMin: 10,
+      createdAt: todayStr(),
+      questions: [
+        { q: 'For ax^2 + bx + c = 0, real and equal roots occur when:', opts: ['b^2 - 4ac > 0', 'b^2 - 4ac = 0', 'b^2 - 4ac < 0', 'a = 0'], ans: 1, exp: 'Discriminant D = b^2 - 4ac equals 0 for real and equal roots.' },
+        { q: 'What are the roots of x^2 - 5x + 6 = 0?', opts: ['1 and 6', '-2 and -3', '2 and 3', '3 and 4'], ans: 2, exp: '(x - 2)(x - 3) = 0 gives x = 2 or x = 3.' },
+        { q: 'Sum of the roots of 2x^2 - 8x + 6 = 0 is:', opts: ['4', '-4', '3', '8'], ans: 0, exp: 'Sum of roots = -b/a = -(-8)/2 = 4.' }
+      ]
+    }
+  ];
+
+  // Parent Call / PTM Log
+  a.callLogs = [
+    { id: uid(), studentId: 's3', date: shiftDate(-2), kind: 'Fee Promise', summary: 'Father said pending ₹2,500 will be cleared via UPI this Friday.', followUpDate: todayStr(), resolved: false },
+    { id: uid(), studentId: 's7', date: shiftDate(-1), kind: 'PTM', summary: 'Discussed recent absences & Physics numericals; suggested extra revision.', followUpDate: shiftDate(3), resolved: false },
+    { id: uid(), studentId: 's1', date: shiftDate(-6), kind: 'Praise', summary: 'Appreciated consistent attendance and 44/50 in Quadratics test.', followUpDate: '', resolved: true }
+  ];
 }
 
 function shiftDate(offsetDays) {
@@ -973,3 +1091,115 @@ function shiftDate(offsetDays) {
   d.setDate(d.getDate() + offsetDays);
   return toDateStr(d);
 }
+
+/* ---------- v5 Helpers: Siblings, Leaves, Birthdays, Payroll, GST, CSV ---------- */
+function normPhone(p) {
+  return String(p || '').replace(/[^0-9]/g, '').slice(-10);
+}
+function getSiblings(student) {
+  const a = acct();
+  if (!a || !student) return [];
+  const ph = normPhone(student.parentWhatsapp);
+  if (!ph || ph.length < 7) return [];
+  return a.students.filter((s) => s.id !== student.id && normPhone(s.parentWhatsapp) === ph);
+}
+function familyFeeSummary(student) {
+  const members = [student, ...getSiblings(student)];
+  const totalBalance = members.reduce((sum, m) => sum + studentFeeSummary(m).balance, 0);
+  const totalNet = members.reduce((sum, m) => sum + studentFeeSummary(m).netFee, 0);
+  return { members, totalBalance, totalNet };
+}
+function isOnApprovedLeave(studentId, dateStr) {
+  const a = acct();
+  if (!a || !Array.isArray(a.leaves)) return false;
+  const ds = dateStr || todayStr();
+  return a.leaves.some((lv) => lv.studentId === studentId && lv.approved !== false && lv.fromDate <= ds && lv.toDate >= ds);
+}
+function todaysBirthdays() {
+  const a = acct();
+  if (!a) return [];
+  const md = todayStr().slice(5);
+  return visibleStudents().filter((s) => s.dob && String(s.dob).slice(5) === md);
+}
+function pendingFollowUpCalls() {
+  const a = acct();
+  if (!a || !Array.isArray(a.callLogs)) return [];
+  const today = todayStr();
+  return a.callLogs.filter((c) => !c.resolved && c.followUpDate && c.followUpDate <= today);
+}
+function facultyMonthStats(staffId, ym) {
+  const a = acct();
+  const st = staffById(staffId);
+  if (!a || !st) return { basePay: 0, lectureCount: 0, lecturePay: 0, gross: 0, paid: null };
+  const targetYm = ym || monthKeyOf(todayStr());
+  const basePay = st.payType === 'lecture' ? 0 : (Number(st.salary) || 0);
+  const lecs = (a.lectures || []).filter((l) => l.staffId === staffId && monthKeyOf(l.date) === targetYm);
+  const lectureCount = lecs.reduce((sum, l) => sum + (Number(l.count) || 1), 0);
+  const lecturePay = lecs.reduce((sum, l) => sum + (Number(l.count) || 1) * (Number(l.rate) || Number(st.perLectureRate) || 0), 0);
+  const gross = basePay + lecturePay;
+  const paid = (a.payroll || []).find((p) => p.staffId === staffId && p.month === targetYm) || null;
+  return { basePay, lectureCount, lecturePay, gross, paid, lectures: lecs };
+}
+function kitStockRemaining(itemId) {
+  const a = acct();
+  const it = (a.kitItems || []).find((x) => x.id === itemId);
+  if (!it) return 0;
+  const issued = (a.kitIssues || []).filter((x) => x.itemId === itemId && x.status === 'issued')
+    .reduce((sum, x) => sum + (Number(x.qty) || 1), 0);
+  return Math.max(0, (Number(it.totalStock) || 0) - issued);
+}
+function buildGstBreakdown(amount) {
+  const s = (acct() && acct().settings) || {};
+  const total = Number(amount) || 0;
+  if (!s.gstEnabled) return { enabled: false, total, taxable: total, rate: 0, cgst: 0, sgst: 0, igst: 0, sac: s.sacCode || '9992', mode: s.gstMode || 'CGST+SGST' };
+  const rate = Math.max(0, Number(s.gstRate) || 18);
+  const taxable = Math.round((total / (1 + rate / 100)) * 100) / 100;
+  const tax = Math.round((total - taxable) * 100) / 100;
+  const half = Math.round((tax / 2) * 100) / 100;
+  const isIgst = s.gstMode === 'IGST';
+  return {
+    enabled: true, total, taxable, rate, sac: s.sacCode || '9992', mode: s.gstMode || 'CGST+SGST',
+    cgst: isIgst ? 0 : half,
+    sgst: isIgst ? 0 : Math.round((tax - half) * 100) / 100,
+    igst: isIgst ? tax : 0,
+    taxTotal: tax
+  };
+}
+function exportGstr1Csv(ym) {
+  const targetYm = ym || monthKeyOf(todayStr());
+  const rows = allPayments()
+    .filter((p) => monthKeyOf(p.date) === targetYm)
+    .map((p) => {
+      const g = buildGstBreakdown(p.amount);
+      return [
+        p.receiptNo || '', p.date || '', p.studentName || '', g.sac,
+        g.taxable.toFixed(2), `${g.rate}%`, g.cgst.toFixed(2), g.sgst.toFixed(2), g.igst.toFixed(2),
+        g.total.toFixed(2), p.mode || ''
+      ];
+    });
+  downloadCsv(`GSTR1-Summary-${targetYm}.csv`,
+    ['Invoice No', 'Date', 'Recipient', 'SAC Code', 'Taxable Value', 'GST Rate', 'CGST', 'SGST', 'IGST', 'Total Invoice Value', 'Mode'],
+    rows
+  );
+}
+function parseCsvRows(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim());
+  return lines.map((line) => {
+    const out = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === ',' && !inQ) {
+        out.push(cur.trim()); cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  });
+}
+

@@ -16,10 +16,57 @@ function checkParentPortalHash() {
   return false;
 }
 
+function checkQuizHash() {
+  const hash = window.location.hash || '';
+  if (hash.startsWith('#quiz=')) {
+    try {
+      ui.quizSnapshot = decodeSnapshot(hash.slice(6));
+    } catch (e) {
+      ui.quizSnapshot = { invalid: true };
+    }
+    return true;
+  }
+  ui.quizSnapshot = null;
+  return false;
+}
+
+function attachQuizHandlers() {
+  const nameInp = document.getElementById('qzStudentName');
+  if (nameInp) nameInp.oninput = (e) => {
+    if (!ui.quizRun) ui.quizRun = { name: '', answers: {}, submitted: false };
+    ui.quizRun.name = e.target.value;
+  };
+  document.querySelectorAll('[data-qzans]').forEach((el) => {
+    el.onchange = () => {
+      if (!ui.quizRun) ui.quizRun = { name: '', answers: {}, submitted: false };
+      const [qi, oi] = el.dataset.qzans.split(':');
+      ui.quizRun.answers[Number(qi)] = Number(oi);
+      render();
+    };
+  });
+  const sub = document.getElementById('qzSubmitBtn');
+  if (sub) sub.onclick = () => {
+    if (!ui.quizRun) ui.quizRun = { name: '', answers: {}, submitted: false };
+    ui.quizRun.name = (document.getElementById('qzStudentName')?.value || ui.quizRun.name || 'Student').trim();
+    ui.quizRun.submitted = true;
+    render();
+  };
+  const retry = document.getElementById('qzRetryBtn');
+  if (retry) retry.onclick = () => {
+    ui.quizRun = { name: (ui.quizRun && ui.quizRun.name) || '', answers: {}, submitted: false };
+    render();
+  };
+}
+
 function render() {
   const app = document.getElementById('app');
   if (checkParentPortalHash()) {
     app.innerHTML = renderParentPortal(ui.portalSnapshot.invalid ? null : ui.portalSnapshot);
+    return;
+  }
+  if (checkQuizHash()) {
+    app.innerHTML = renderStandaloneQuiz(ui.quizSnapshot.invalid ? null : ui.quizSnapshot);
+    attachQuizHandlers();
     return;
   }
   if (!acct()) {
@@ -669,6 +716,12 @@ function attachShellHandlers() {
   };
 
   // Settings
+  const setGstEnabled = document.getElementById('setGstEnabled');
+  if (setGstEnabled) setGstEnabled.onchange = (e) => {
+    a.settings.gstEnabled = e.target.checked;
+    DB.save();
+    render();
+  };
   const settingsForm = document.getElementById('settingsForm');
   if (settingsForm) settingsForm.onsubmit = (e) => {
     e.preventDefault();
@@ -680,6 +733,13 @@ function attachShellHandlers() {
     a.settings.address = document.getElementById('setAddress').value.trim();
     a.settings.upiId = document.getElementById('setUpi').value.trim();
     a.settings.receiptPrefix = document.getElementById('setPrefix').value.trim() || 'CP-';
+    a.settings.gstEnabled = Boolean(document.getElementById('setGstEnabled')?.checked);
+    if (a.settings.gstEnabled) {
+      a.settings.gstin = (document.getElementById('setGstin')?.value || '').trim();
+      a.settings.sacCode = (document.getElementById('setSac')?.value || '9992').trim();
+      a.settings.gstRate = Math.max(0, Math.min(28, Number(document.getElementById('setGstRate')?.value) || 18));
+      a.settings.gstMode = document.getElementById('setGstMode')?.value || 'CGST+SGST';
+    }
     DB.save(); toast('Centre settings saved', 'success'); render();
   };
   const setLogoFile = document.getElementById('setLogoFile');
@@ -847,7 +907,9 @@ function attachShellHandlers() {
       classLevel: document.getElementById('sClass').value.trim(),
       parentName: document.getElementById('sParentName').value.trim(),
       parentWhatsapp: document.getElementById('sWhatsapp').value.trim(),
-      tags
+      tags,
+      dob: (document.getElementById('sDob')?.value || '').trim(),
+      referredBy: document.getElementById('sReferredBy')?.value || ''
     };
     if (!isTeacherMode()) {
       const durEl = document.querySelector('[data-dur].selected');
@@ -1026,7 +1088,9 @@ function attachShellHandlers() {
       role: document.getElementById('stRole').value.trim() || 'Faculty',
       subject: document.getElementById('stSubject').value.trim(),
       phone: document.getElementById('stPhone').value.trim(),
+      payType: document.getElementById('stPayType')?.value || 'monthly',
       salary: Number(document.getElementById('stSalary').value) || 0,
+      perLectureRate: Number(document.getElementById('stLecRate')?.value) || 0,
       batchIds: [...document.querySelectorAll('.st-batch-cb:checked')].map((c) => c.value)
     };
     if (!data.name) return;
@@ -1654,6 +1718,460 @@ Extract attendance and payment actions. Return ONLY a JSON array:
     toast('Gemini API key cleared from this browser');
     render();
   };
+
+  // ---------- v5: GSTR-1 Export ----------
+  const exportGstr1Btn = document.getElementById('exportGstr1Btn');
+  if (exportGstr1Btn) exportGstr1Btn.onclick = () => exportGstr1Csv(ui.expenseMonth);
+
+  // ---------- v5: Student Profile Calls & PTM Log ----------
+  const callLogForm = document.getElementById('callLogForm');
+  if (callLogForm) callLogForm.onsubmit = (e) => {
+    e.preventDefault();
+    const sid = callLogForm.querySelector('[data-clstudent]')?.dataset.clstudent || ui.activeStudent;
+    const summary = document.getElementById('clSummary')?.value.trim();
+    if (!sid || !summary) return;
+    a.callLogs.push({
+      id: uid(),
+      studentId: sid,
+      date: todayStr(),
+      kind: document.getElementById('clKind')?.value || 'Call',
+      summary,
+      followUpDate: document.getElementById('clFollow')?.value || '',
+      resolved: false
+    });
+    DB.save(); toast('Call / PTM note saved', 'success'); render();
+  };
+  document.querySelectorAll('[data-togglecall]').forEach((el) => {
+    el.onclick = () => {
+      const rec = a.callLogs.find((x) => x.id === el.dataset.togglecall);
+      if (rec) { rec.resolved = !rec.resolved; DB.save(); render(); }
+    };
+  });
+  document.querySelectorAll('[data-delcall]').forEach((el) => {
+    el.onclick = () => {
+      a.callLogs = a.callLogs.filter((x) => x.id !== el.dataset.delcall);
+      DB.save(); toast('Note removed'); render();
+    };
+  });
+
+  // ---------- v5: Ctrl+K Global Command Palette ----------
+  ['openCmdBtn', 'openCmdBtnMob'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = () => {
+      ui.cmdOpen = true; ui.cmdQuery = ''; render();
+      setTimeout(() => document.getElementById('cmdSearchInput')?.focus(), 20);
+    };
+  });
+  const cmdOverlay = document.getElementById('cmdOverlay');
+  if (cmdOverlay) cmdOverlay.onclick = (e) => { if (e.target.id === 'cmdOverlay') { ui.cmdOpen = false; render(); } };
+  const cmdSearchInput = document.getElementById('cmdSearchInput');
+  if (cmdSearchInput) cmdSearchInput.oninput = (e) => {
+    const pos = e.target.selectionStart;
+    ui.cmdQuery = e.target.value;
+    render();
+    const nx = document.getElementById('cmdSearchInput');
+    if (nx) { nx.focus(); try { nx.setSelectionRange(pos, pos); } catch (err) {} }
+  };
+  document.querySelectorAll('[data-cmdnav]').forEach((el) => {
+    el.onclick = () => {
+      ui.screen = el.dataset.cmdnav;
+      if (el.dataset.cmdsub) {
+        if (ui.screen === 'ops') ui.opsTab = el.dataset.cmdsub;
+        if (ui.screen === 'attendance') ui.attTab = el.dataset.cmdsub;
+      }
+      ui.activeBatch = null; ui.activeTest = null; ui.cmdOpen = false; ui.sidebarOpen = false;
+      render();
+    };
+  });
+  document.querySelectorAll('[data-cmdstudent]').forEach((el) => {
+    el.onclick = () => { ui.activeStudent = el.dataset.cmdstudent; ui.profileTab = 'overview'; ui.modal = 'studentProfile'; ui.cmdOpen = false; render(); };
+  });
+  document.querySelectorAll('[data-cmdbatch]').forEach((el) => {
+    el.onclick = () => { ui.screen = 'batches'; ui.activeBatch = el.dataset.cmdbatch; ui.batchTab = 'students'; ui.cmdOpen = false; render(); };
+  });
+
+  // ---------- v5: Centre Ops Tabs ----------
+  document.querySelectorAll('[data-opstab]').forEach((el) => {
+    el.onclick = () => { ui.opsTab = el.dataset.opstab; render(); };
+  });
+  const opsMonthPick = document.getElementById('opsMonthPick');
+  if (opsMonthPick) opsMonthPick.onchange = (e) => { ui.opsMonth = e.target.value || monthKeyOf(todayStr()); render(); };
+
+  // Payroll & Lecture Log
+  const lectureForm = document.getElementById('lectureForm');
+  if (lectureForm) lectureForm.onsubmit = (e) => {
+    e.preventDefault();
+    const staffId = document.getElementById('lecStaff')?.value;
+    const st = staffById(staffId);
+    if (!st) return;
+    const rawRate = document.getElementById('lecRate')?.value;
+    const rate = rawRate !== '' ? (Number(rawRate) || 0) : (Number(st.perLectureRate) || 0);
+    const date = document.getElementById('lecDate')?.value || todayStr();
+    a.lectures.push({
+      id: uid(),
+      staffId,
+      batchId: document.getElementById('lecBatch')?.value || '',
+      date,
+      count: Math.max(1, Number(document.getElementById('lecCount')?.value) || 1),
+      rate,
+      topic: (document.getElementById('lecTopic')?.value || '').trim()
+    });
+    ui.opsMonth = monthKeyOf(date);
+    DB.save(); toast('Lecture logged', 'success'); render();
+  };
+  document.querySelectorAll('[data-dellecture]').forEach((el) => {
+    el.onclick = () => {
+      a.lectures = a.lectures.filter((l) => l.id !== el.dataset.dellecture);
+      DB.save(); toast('Lecture entry removed'); render();
+    };
+  });
+  document.querySelectorAll('[data-paystaff]').forEach((el) => {
+    el.onclick = () => {
+      if (isTeacherMode()) return;
+      const sid = el.dataset.paystaff;
+      const st = staffById(sid);
+      const ym = ui.opsMonth || monthKeyOf(todayStr());
+      const fs = facultyMonthStats(sid, ym);
+      if (!st) return;
+      if (fs.gross <= 0) { toast('Set a monthly salary or log lectures first', 'error'); return; }
+      const expId = uid();
+      const rec = {
+        id: uid(),
+        staffId: sid,
+        month: ym,
+        basePay: fs.basePay,
+        lectureCount: fs.lectureCount,
+        lecturePay: fs.lecturePay,
+        bonus: 0,
+        deduction: 0,
+        netPay: fs.gross,
+        paidDate: todayStr(),
+        mode: 'Bank Transfer',
+        expenseId: expId,
+        note: `Payroll for ${monthLabel(ym)}`
+      };
+      a.payroll.push(rec);
+      a.expenses.push({
+        id: expId,
+        category: 'Salaries',
+        title: `Salary — ${st.name} (${monthLabel(ym)})`,
+        amount: rec.netPay,
+        date: todayStr(),
+        note: `${fs.lectureCount} lecture(s) + base`
+      });
+      DB.save();
+      toast(`Paid ${fmtMoney(rec.netPay)} to ${st.name} & logged in Expenses`, 'success');
+      render();
+    };
+  });
+  document.querySelectorAll('[data-salslip]').forEach((el) => {
+    el.onclick = () => {
+      try {
+        if (!window.jspdf) throw new Error('PDF library not loaded yet.');
+        const rec = a.payroll.find((x) => x.id === el.dataset.salslip);
+        if (!rec) return;
+        const st = staffById(rec.staffId);
+        const blob = buildSalarySlipPdf(rec, st);
+        downloadBlob(blob, `SalarySlip_${(st ? st.name : 'staff').replace(/[^a-z0-9]/gi, '_')}_${rec.month}.pdf`);
+        toast('Salary Slip PDF downloaded', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+    };
+  });
+
+  // Study Kits Inventory
+  const kitItemForm = document.getElementById('kitItemForm');
+  if (kitItemForm) kitItemForm.onsubmit = (e) => {
+    e.preventDefault();
+    const name = document.getElementById('kitName')?.value.trim();
+    if (!name) return;
+    const item = {
+      id: uid(),
+      name,
+      category: document.getElementById('kitCat')?.value || 'Books',
+      totalStock: Math.max(1, Number(document.getElementById('kitStock')?.value) || 1),
+      unitCost: Number(document.getElementById('kitCost')?.value) || 0
+    };
+    a.kitItems.push(item);
+    ui.kitSelItem = item.id;
+    DB.save(); toast('Inventory item added', 'success'); render();
+  };
+  document.querySelectorAll('[data-selkit]').forEach((el) => {
+    el.onclick = () => { ui.kitSelItem = el.dataset.selkit; render(); };
+  });
+  document.querySelectorAll('[data-delkit]').forEach((el) => {
+    el.onclick = () => {
+      if (!confirm('Delete this kit item and its issue history?')) return;
+      const kid = el.dataset.delkit;
+      a.kitItems = a.kitItems.filter((x) => x.id !== kid);
+      a.kitIssues = a.kitIssues.filter((x) => x.itemId !== kid);
+      DB.save(); toast('Kit item removed'); render();
+    };
+  });
+  document.querySelectorAll('[data-issuekit]').forEach((el) => {
+    el.onclick = () => {
+      const [itemId, studentId] = el.dataset.issuekit.split(':');
+      if (kitStockRemaining(itemId) <= 0) { toast('Out of stock', 'error'); return; }
+      a.kitIssues.push({ id: uid(), itemId, studentId, date: todayStr(), qty: 1, status: 'issued' });
+      DB.save(); toast('Marked issued', 'success'); render();
+    };
+  });
+  document.querySelectorAll('[data-unissuekit]').forEach((el) => {
+    el.onclick = () => {
+      a.kitIssues = a.kitIssues.filter((x) => x.id !== el.dataset.unissuekit);
+      DB.save(); toast('Returned to stock'); render();
+    };
+  });
+
+  // Planned Leaves & Extra Classes
+  const leaveForm = document.getElementById('leaveForm');
+  if (leaveForm) leaveForm.onsubmit = (e) => {
+    e.preventDefault();
+    const studentId = document.getElementById('lvStudent')?.value;
+    const fromDate = document.getElementById('lvFrom')?.value || todayStr();
+    const toDate = document.getElementById('lvTo')?.value || fromDate;
+    const reason = (document.getElementById('lvReason')?.value || '').trim();
+    if (!studentId || !reason) return;
+    a.leaves.push({ id: uid(), studentId, fromDate, toDate: toDate < fromDate ? fromDate : toDate, reason, approved: true });
+    DB.save(); toast('Leave approved & saved', 'success'); render();
+  };
+  document.querySelectorAll('[data-delleave]').forEach((el) => {
+    el.onclick = () => { a.leaves = a.leaves.filter((x) => x.id !== el.dataset.delleave); DB.save(); toast('Leave removed'); render(); };
+  });
+  const extraClassForm = document.getElementById('extraClassForm');
+  if (extraClassForm) extraClassForm.onsubmit = (e) => {
+    e.preventDefault();
+    a.extraClasses.push({
+      id: uid(),
+      batchId: document.getElementById('exBatch')?.value || '',
+      staffId: document.getElementById('exStaff')?.value || '',
+      date: document.getElementById('exDate')?.value || todayStr(),
+      type: document.getElementById('exType')?.value || 'Extra Revision',
+      startTime: document.getElementById('exTime')?.value || '',
+      topic: (document.getElementById('exTopic')?.value || '').trim()
+    });
+    DB.save(); toast('Class schedule updated', 'success'); render();
+  };
+  document.querySelectorAll('[data-delextra]').forEach((el) => {
+    el.onclick = () => { a.extraClasses = a.extraClasses.filter((x) => x.id !== el.dataset.delextra); DB.save(); render(); };
+  });
+
+  // Notes & Lecture Links Library
+  const notesBatchFilter = document.getElementById('notesBatchFilter');
+  if (notesBatchFilter) notesBatchFilter.onchange = (e) => { ui.notesBatch = e.target.value; render(); };
+  const noteForm = document.getElementById('noteForm');
+  if (noteForm) noteForm.onsubmit = (e) => {
+    e.preventDefault();
+    const url = (document.getElementById('ntUrl')?.value || '').trim();
+    if (!url || !/^https?:\/\//i.test(url)) { toast('Use a valid https:// or http:// link', 'error'); return; }
+    a.notes.push({
+      id: uid(),
+      batchId: document.getElementById('ntBatch')?.value || '',
+      chapter: (document.getElementById('ntChapter')?.value || '').trim(),
+      title: (document.getElementById('ntTitle')?.value || '').trim(),
+      type: document.getElementById('ntType')?.value || 'PDF / Drive',
+      url,
+      addedDate: todayStr()
+    });
+    DB.save(); toast('Material link added', 'success'); render();
+  };
+  document.querySelectorAll('[data-delnote]').forEach((el) => {
+    el.onclick = () => { a.notes = a.notes.filter((x) => x.id !== el.dataset.delnote); DB.save(); render(); };
+  });
+
+  // Shareable MCQ Quiz Builder
+  const quizForm = document.getElementById('quizForm');
+  if (quizForm) quizForm.onsubmit = (e) => {
+    e.preventDefault();
+    const title = (document.getElementById('qzTitle')?.value || '').trim();
+    const batchId = document.getElementById('qzBatch')?.value || '';
+    const durationMin = Math.max(2, Number(document.getElementById('qzMin')?.value) || 10);
+    const rawLines = (document.getElementById('qzBulk')?.value || '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const questions = rawLines.map((line) => {
+      const p = line.split('|').map((x) => x.trim());
+      if (p.length < 6) return null;
+      const ansIdx = Math.max(0, Math.min(3, (Number(p[5]) || 1) - 1));
+      return { q: p[0], opts: [p[1], p[2], p[3], p[4]], ans: ansIdx, exp: p[6] || '' };
+    }).filter(Boolean);
+    if (!title || !questions.length) { toast('Add a title and at least one valid question line', 'error'); return; }
+    a.quizzes.push({ id: uid(), batchId, title, durationMin, createdAt: todayStr(), questions });
+    DB.save(); toast(`Created quiz (${questions.length} Qs) — ready to share!`, 'success'); render();
+  };
+  document.querySelectorAll('[data-copyquiz]').forEach((el) => {
+    el.onclick = () => copyText(el.dataset.copyquiz, 'Quiz link copied — paste in WhatsApp!');
+  });
+  document.querySelectorAll('[data-delquiz]').forEach((el) => {
+    el.onclick = () => { a.quizzes = a.quizzes.filter((x) => x.id !== el.dataset.delquiz); DB.save(); render(); };
+  });
+
+  // Certificates & Admission Form PDFs
+  const certForm = document.getElementById('certForm');
+  if (certForm) certForm.onsubmit = (e) => {
+    e.preventDefault();
+    try {
+      if (!window.jspdf) throw new Error('PDF library not loaded yet.');
+      const sid = document.getElementById('certStudent')?.value;
+      const type = document.getElementById('certType')?.value || 'Certificate';
+      const remark = (document.getElementById('certRemark')?.value || '').trim();
+      const s = studentById(sid);
+      if (!s) return;
+      const blob = buildCertificatePdf(sid, type, remark);
+      downloadBlob(blob, `${s.name.replace(/[^a-z0-9]/gi, '_')}_${type.replace(/[^a-z0-9]/gi, '_')}.pdf`);
+      toast('Certificate PDF downloaded', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+  const admBtn = document.getElementById('downloadAdmFormBtn');
+  if (admBtn) admBtn.onclick = () => {
+    try {
+      if (!window.jspdf) throw new Error('PDF library not loaded yet.');
+      const sid = document.getElementById('admFormStudent')?.value || '';
+      const s = sid ? studentById(sid) : null;
+      const blob = buildAdmissionFormPdf(s);
+      downloadBlob(blob, s ? `AdmissionForm_${s.name.replace(/[^a-z0-9]/gi, '_')}.pdf` : 'AdmissionForm_Blank.pdf');
+      toast('Admission Form PDF downloaded', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
+  // Bulk CSV Student Import
+  const dlCsvTpl = document.getElementById('downloadCsvTplBtn');
+  if (dlCsvTpl) dlCsvTpl.onclick = () => {
+    const defBatch = (a.batches[0] && a.batches[0].name) || 'Class 10 — Morning';
+    downloadCsv('CoachingPro_Student_Import_Sample.csv',
+      ['Name', 'RollNo', 'Batch', 'Class', 'ParentName', 'ParentWhatsapp', 'FeeAmount', 'Discount', 'DOB'],
+      [
+        ['Riya Sharma', '10-20', defBatch, 'Class 10 CBSE', 'Sanjay Sharma', '919800001111', '2500', '0', '2011-05-12'],
+        ['Aman Gupta', '10-21', defBatch, 'Class 10 CBSE', 'Manoj Gupta', '919800002222', '2500', '300', '2011-09-24']
+      ]
+    );
+  };
+  const csvInp = document.getElementById('csvImportInput');
+  if (csvInp) csvInp.onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rows = parseCsvRows(reader.result);
+      if (rows.length < 2) { toast('CSV needs a header row and at least 1 student row', 'error'); return; }
+      const header = rows[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const col = (...names) => header.findIndex((h) => names.some((n) => h.includes(n)));
+      const iName = col('name');
+      if (iName < 0) { toast('CSV must include a "Name" column', 'error'); return; }
+      const iRoll = col('roll');
+      const iBatch = col('batch');
+      const iClass = col('class', 'school');
+      const iParent = col('parentname', 'guardian');
+      const iPhone = col('whatsapp', 'phone', 'mobile');
+      const iFee = col('fee');
+      const iDisc = col('disc', 'scholar');
+      const iDob = col('dob', 'birth');
+      ui.importPreview = rows.slice(1).filter((r) => r[iName]).map((r) => {
+        const bName = (iBatch >= 0 ? r[iBatch] : '') || '';
+        const bObj = a.batches.find((b) => b.name.toLowerCase() === bName.toLowerCase()) || a.batches[0];
+        return {
+          name: r[iName],
+          rollNo: iRoll >= 0 ? (r[iRoll] || '') : '',
+          batchId: bObj ? bObj.id : '',
+          batchName: bObj ? bObj.name : 'Unassigned',
+          classLevel: iClass >= 0 ? (r[iClass] || '') : '',
+          parentName: iParent >= 0 ? (r[iParent] || '') : '',
+          parentWhatsapp: iPhone >= 0 ? (r[iPhone] || '') : '',
+          feeAmount: iFee >= 0 ? (Number(r[iFee]) || 0) : 0,
+          discount: iDisc >= 0 ? (Number(r[iDisc]) || 0) : 0,
+          dob: iDob >= 0 ? (r[iDob] || '') : ''
+        };
+      });
+      toast(`Preview ready: ${ui.importPreview.length} student(s)`, 'success');
+      render();
+    };
+    reader.readAsText(file);
+  };
+  const confirmCsvBtn = document.getElementById('confirmCsvImportBtn');
+  if (confirmCsvBtn) confirmCsvBtn.onclick = () => {
+    const list = ui.importPreview || [];
+    if (!list.length) return;
+    list.forEach((r) => {
+      a.students.push(ensureStudent({
+        id: uid(), name: r.name, rollNo: r.rollNo, batchId: r.batchId,
+        classLevel: r.classLevel, parentName: r.parentName, parentWhatsapp: r.parentWhatsapp,
+        feeAmount: r.feeAmount, discount: r.discount, dob: r.dob, referredBy: '',
+        durationMonths: 1, paymentDate: '', deadlineDate: '', joinDate: todayStr(),
+        tags: ['Imported'], payments: [], installments: []
+      }));
+    });
+    ui.importPreview = null;
+    DB.save(); toast(`Imported ${list.length} student(s)!`, 'success'); render();
+  };
+  const clearCsvBtn = document.getElementById('clearCsvImportBtn');
+  if (clearCsvBtn) clearCsvBtn.onclick = () => { ui.importPreview = null; render(); };
+
+  // ---------- v5: QR Code Attendance Scanner ----------
+  const qrStatusSel = document.getElementById('qrStatusSel');
+  if (qrStatusSel) qrStatusSel.onchange = (e) => { ui.qrStatus = e.target.value; };
+  const qrClearLog = document.getElementById('qrClearLog');
+  if (qrClearLog) qrClearLog.onclick = () => { ui.qrScanLog = []; render(); };
+  const markFromQrPayload = (rawVal) => {
+    const val = String(rawVal || '').trim();
+    if (!val) return;
+    const rollMatch = val.match(/Roll:([^\s|]+)/i);
+    const key = (rollMatch ? rollMatch[1] : val).trim().toLowerCase();
+    const studs = visibleStudents();
+    const stu = studs.find((s) => (s.rollNo || '').toLowerCase() === key && key !== '-')
+      || studs.find((s) => s.name.toLowerCase() === key || val.toLowerCase().includes(s.name.toLowerCase()));
+    if (!stu) { toast(`No student matched "${val.slice(0, 28)}"`, 'error'); return; }
+    const ds = todayStr();
+    if (!a.attendance[ds]) a.attendance[ds] = {};
+    const st = ui.qrStatus || 'present';
+    a.attendance[ds][stu.id] = st;
+    if (!Array.isArray(ui.qrScanLog)) ui.qrScanLog = [];
+    ui.qrScanLog.push({ name: stu.name, rollNo: stu.rollNo, status: st, time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) });
+    DB.save();
+    toast(`${stu.name} marked ${st}!`, 'success');
+    render();
+    setTimeout(() => document.getElementById('qrManualInput')?.focus(), 20);
+  };
+  const qrManualForm = document.getElementById('qrManualForm');
+  if (qrManualForm) qrManualForm.onsubmit = (e) => {
+    e.preventDefault();
+    markFromQrPayload(document.getElementById('qrManualInput')?.value || '');
+  };
+  const qrCameraBtn = document.getElementById('qrCameraBtn');
+  if (qrCameraBtn) qrCameraBtn.onclick = async () => {
+    const vid = document.getElementById('qrVideo');
+    if (!vid || typeof window.BarcodeDetector !== 'function') return;
+    try {
+      if (window.__qrStream) {
+        window.__qrStream.getTracks().forEach((t) => t.stop());
+        window.__qrStream = null;
+        vid.style.display = 'none';
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      window.__qrStream = stream;
+      vid.srcObject = stream;
+      vid.style.display = 'block';
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      let lastHit = '', lastAt = 0;
+      const tick = async () => {
+        if (!window.__qrStream || !document.getElementById('qrVideo')) {
+          if (window.__qrStream) { window.__qrStream.getTracks().forEach((t) => t.stop()); window.__qrStream = null; }
+          return;
+        }
+        try {
+          const codes = await detector.detect(vid);
+          if (codes && codes.length && codes[0].rawValue) {
+            const rv = codes[0].rawValue;
+            if (rv !== lastHit || Date.now() - lastAt > 3000) {
+              lastHit = rv; lastAt = Date.now();
+              markFromQrPayload(rv);
+            }
+          }
+        } catch (err) {}
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } catch (err) {
+      toast('Camera access blocked — use Roll No scanner input instead', 'error');
+    }
+  };
 }
 
 function addDaysLocal(dateStr, days) {
@@ -1782,7 +2300,18 @@ function checkScheduledSend() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && ui.modal) closeModal();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && acct()) {
+    e.preventDefault();
+    ui.cmdOpen = !ui.cmdOpen;
+    ui.cmdQuery = '';
+    render();
+    if (ui.cmdOpen) setTimeout(() => document.getElementById('cmdSearchInput')?.focus(), 20);
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (ui.cmdOpen) { ui.cmdOpen = false; render(); return; }
+    if (ui.modal) closeModal();
+  }
 });
 window.addEventListener('hashchange', render);
 setInterval(checkScheduledSend, 30000);
@@ -1791,6 +2320,16 @@ render();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            toast('Update available — refresh the page for the latest version!', 'success');
+          }
+        });
+      });
+    }).catch(() => {});
   });
 }
