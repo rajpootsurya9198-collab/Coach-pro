@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coachingpro-v2.0.0';
+const CACHE_NAME = 'coachingpro-v3.0.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const APP_SHELL = [
   './icons/icon-192x192.png',
   './icons/icon-512x512.png',
   './icons/icon-512x512-maskable.png',
+  './js/icons.js',
   './js/store.js',
   './js/charts.js',
   './js/pdf.js',
@@ -38,7 +39,6 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Same-origin shell files: stale-while-revalidate for fast offline loads + fresh updates
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -55,7 +55,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // External CDN assets (fonts, jsPDF, qrcode-generator): cache-first once fetched
   if (
     url.hostname.includes('cdnjs.cloudflare.com') ||
     url.hostname.includes('fonts.googleapis.com') ||

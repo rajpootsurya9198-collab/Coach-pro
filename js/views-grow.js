@@ -1,6 +1,6 @@
 /* ============================================================
-   COACHINGPRO v2 — Growth & Settings Views:
-   Enquiries / Lead CRM, Broadcast Queue, Centre Settings
+   COACHINGPRO v3 — Growth & Settings Views (Modern Clean SaaS)
+   Enquiries CRM, Broadcast Queue, Settings & Templates
    ============================================================ */
 
 /* ---------------- ENQUIRIES / LEAD CRM ---------------- */
@@ -17,17 +17,16 @@ function renderLeads() {
   <div class="topbar">
     <div><h1>Enquiries &amp; Leads</h1><div class="subtitle">Track walk-ins, demos &amp; follow-ups — convert to a student in one click</div></div>
     <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm" id="exportLeadsCsv">⭳ CSV</button>
-      <button class="btn btn-amber btn-sm" id="addLeadBtn">+ New Enquiry</button>
+      <button class="btn btn-ghost btn-sm" id="exportLeadsCsv">${ic('download', 14)} CSV</button>
+      <button class="btn btn-primary btn-sm" id="addLeadBtn">${ic('plus', 14)} New Enquiry</button>
     </div>
   </div>
 
   <div class="grid grid-6 section-gap">
     ${LEAD_STATUSES.map((st) => `
-      <div class="stat-card" style="cursor:pointer;padding:12px 14px 12px 17px;${ui.leadStatusFilter === st ? 'border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-soft);' : ''}" data-leadfilter="${st}">
-        <div class="stripe ${st === 'Enrolled' ? 'stripe-sage' : st === 'Lost' ? 'stripe-slate' : st === 'Demo Scheduled' ? 'stripe-amber' : 'stripe-board'}"></div>
-        <div class="label" style="font-size:10px;">${st}</div>
-        <div class="value" style="font-size:21px;">${counts[st] || 0}</div>
+      <div class="stat-card" style="cursor:pointer;padding:14px 16px;${ui.leadStatusFilter === st ? 'border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-ring);' : ''}" data-leadfilter="${st}">
+        <div class="label" style="font-size:10.5px;">${st}</div>
+        <div class="value" style="font-size:22px;">${counts[st] || 0}</div>
       </div>
     `).join('')}
   </div>
@@ -42,32 +41,31 @@ function renderLeads() {
     ${filtered.length ? filtered.map((l) => {
       const overdue = !['Enrolled', 'Lost'].includes(l.status) && l.followUpDate && l.followUpDate < todayStr();
       const b = batchById(l.targetBatchId);
-      const badgeCls = l.status === 'Enrolled' ? 'stamp-paid' : l.status === 'Lost' ? 'stamp-neutral' : l.status === 'Demo Scheduled' ? 'stamp-partial' : 'stamp-due';
       return `<div class="list-row">
         <div class="who">
           <div class="avatar">${esc((l.name[0] || 'L').toUpperCase())}</div>
           <div>
-            <div class="name">${esc(l.name)} ${overdue ? `<span class="pill-chip rust" style="font-size:10px;margin-left:4px;">Follow-up Overdue</span>` : ''}</div>
+            <div class="name">${esc(l.name)} ${overdue ? `<span class="pill-chip rust" style="font-size:10.5px;margin-left:5px;">Overdue</span>` : ''}</div>
             <div class="submeta">
               ${esc(l.classInterest || (b ? b.name : 'General'))} · ${esc(l.source || 'Walk-in')}
               ${l.parentName ? ' · Parent: ' + esc(l.parentName) : ''}
               ${l.demoDate ? ' · Demo ' + fmtDateShort(l.demoDate) : ''}
               ${l.followUpDate ? ' · Follow-up ' + fmtDateShort(l.followUpDate) : ''}
             </div>
-            ${l.notes ? `<div class="submeta" style="color:var(--ink-muted);margin-top:2px;">${esc(l.notes)}</div>` : ''}
+            ${l.notes ? `<div class="submeta" style="color:var(--ink-faint);margin-top:2px;">${esc(l.notes)}</div>` : ''}
           </div>
         </div>
         <div class="row-actions">
-          <select class="input-inline" style="width:auto;padding:5px 8px;font-size:12px;" data-leadstatus="${l.id}">
+          <select class="input-inline" style="width:auto;padding:5.5px 9px;font-size:12px;" data-leadstatus="${l.id}">
             ${LEAD_STATUSES.map((st) => `<option value="${st}" ${l.status === st ? 'selected' : ''}>${st}</option>`).join('')}
           </select>
-          ${l.status !== 'Enrolled' ? `<button class="btn btn-sage btn-xs" data-convertlead="${l.id}">Convert →</button>` : `<span class="stamp ${badgeCls}">Enrolled</span>`}
-          ${l.phone ? `<a class="icon-btn wa" title="WhatsApp follow-up" href="${waLink(l.phone, 'Hello ' + (l.parentName || l.name) + ', following up from ' + a.name + ' regarding ' + (l.classInterest || 'admission') + '. Let us know a good time to connect!')}" target="_blank" rel="noopener">◈</a>` : ''}
-          <button class="icon-btn" title="Edit" data-editlead="${l.id}">✎</button>
-          <button class="icon-btn danger" title="Delete" data-dellead="${l.id}">✕</button>
+          ${l.status !== 'Enrolled' ? `<button class="btn btn-sage btn-xs" data-convertlead="${l.id}">Convert ${ic('arrowRight', 12)}</button>` : `<span class="stamp stamp-paid">Enrolled</span>`}
+          ${l.phone ? `<a class="icon-btn wa" title="WhatsApp follow-up" href="${waLink(l.phone, 'Hello ' + (l.parentName || l.name) + ', following up from ' + a.name + ' regarding ' + (l.classInterest || 'admission') + '. Let us know a good time to connect!')}" target="_blank" rel="noopener">${ic('wa', 14)}</a>` : ''}
+          <button class="icon-btn" title="Edit" data-editlead="${l.id}">${ic('edit', 14)}</button>
+          <button class="icon-btn danger" title="Delete" data-dellead="${l.id}">${ic('trash', 14)}</button>
         </div>
       </div>`;
-    }).join('') : emptyState('◎', 'No enquiries in this stage', 'Add walk-in, Instagram, or phone enquiries to grow admissions.')}
+    }).join('') : emptyState(ic('target', 26), 'No enquiries in this stage', 'Add walk-in, Instagram, or phone enquiries to grow admissions.')}
   </div>`;
 }
 
@@ -119,13 +117,13 @@ function renderBroadcast() {
         <textarea id="bcMessage" rows="5" placeholder="Type your notice here...">${esc(d.message)}</textarea>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-        <span class="submeta" style="font-size:13px;">Ready to queue for <strong>${recipients.length}</strong> recipient${recipients.length === 1 ? '' : 's'}</span>
-        <button class="btn btn-amber" id="launchBroadcastBtn">◈ Launch WhatsApp Queue</button>
+        <span style="font-size:13px;color:var(--ink-muted);">Ready to queue for <strong style="color:var(--ink);">${recipients.length}</strong> recipient${recipients.length === 1 ? '' : 's'}</span>
+        <button class="btn btn-primary" id="launchBroadcastBtn">${ic('send', 14)} Launch WhatsApp Queue</button>
       </div>
     </div>
     <div class="card">
       <div class="card-title">Live Message Preview</div>
-      <div id="bcPreviewBox" style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;white-space:pre-wrap;line-height:1.55;">
+      <div id="bcPreviewBox" style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:15px;font-size:13px;white-space:pre-wrap;line-height:1.55;color:var(--ink-soft);">
 ${esc(fillTemplate('broadcast', {
   centre: a.name,
   parent: recipients[0] ? (recipients[0].parentName || recipients[0].name) : 'Parent',
@@ -133,7 +131,7 @@ ${esc(fillTemplate('broadcast', {
   message: d.message || '[Your notice text will appear here]'
 }))}
       </div>
-      <p class="field-hint" style="margin-top:10px;">WhatsApp opens one pre-filled chat at a time inside the queue modal with Copy + Skip controls (no silent background spam).</p>
+      <p class="field-hint" style="margin-top:10px;">Opens one pre-filled WhatsApp chat at a time inside the queue modal with Copy + Skip controls.</p>
     </div>
   </div>`;
 }
@@ -174,7 +172,6 @@ function renderSettings() {
   </div>
 
   <div class="grid grid-2 section-gap">
-    <!-- Centre Profile & UPI -->
     <div class="card">
       <div class="card-title">Centre Profile &amp; Payments</div>
       <form id="settingsForm">
@@ -203,61 +200,58 @@ function renderSettings() {
       </form>
     </div>
 
-    <!-- Backup, Restore & Storage -->
     <div style="display:grid;gap:16px;align-content:start;">
       <div class="card">
-        <div class="card-title">Backup, Restore &amp; Exports</div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 12px;">Because this testing build uses browser storage (no backend), export a JSON backup regularly so you never lose records.</p>
+        <div class="card-title"><span class="ct-left">${ic('database', 16)} Backup, Restore &amp; Exports</span></div>
+        <p style="font-size:12.5px;color:var(--ink-muted);margin:0 0 12px;">All records stay in browser storage during testing. Export a JSON backup regularly to keep your data safe.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button class="btn btn-amber btn-sm" id="exportBackupBtn">⭳ Export JSON Backup</button>
+          <button class="btn btn-primary btn-sm" id="exportBackupBtn">${ic('download', 14)} Export JSON Backup</button>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-            ⭱ Import JSON (Replace)
+            ${ic('upload', 14)} Import (Replace)
             <input type="file" id="importReplaceInput" accept=".json,application/json" hidden/>
           </label>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
-            ⭱ Import (Merge)
+            ${ic('upload', 14)} Import (Merge)
             <input type="file" id="importMergeInput" accept=".json,application/json" hidden/>
           </label>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
           <button class="btn btn-ghost btn-xs" id="setExpStudentsCsv">Students CSV</button>
           <button class="btn btn-ghost btn-xs" id="setExpFeesCsv">Payments CSV</button>
           <button class="btn btn-ghost btn-xs" id="setExpExpensesCsv">Expenses CSV</button>
           <button class="btn btn-ghost btn-xs" id="setExpLeadsCsv">Leads CSV</button>
         </div>
-        <div class="storage-meter">
-          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-muted);margin-bottom:5px;">
             <span>Local Storage Usage</span><span class="mono">${usedKB} KB (~${quotaPct}% of 5 MB)</span>
           </div>
-          <div class="progress ${quotaPct > 75 ? 'rust' : quotaPct > 45 ? 'amber' : ''}"><span style="width:${Math.max(2, quotaPct)}%;"></span></div>
+          <div class="progress ${quotaPct > 75 ? 'rust' : quotaPct > 45 ? 'amber' : 'sage'}"><span style="width:${Math.max(2, quotaPct)}%;"></span></div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
           <button class="btn btn-ghost btn-xs" id="seedDemoBtn">Load Demo Sample Data</button>
           <button class="btn btn-rust btn-xs" id="resetDataBtn">Reset Account Data</button>
         </div>
       </div>
 
-      <!-- Testing-phase Role Switcher -->
       <div class="card">
-        <div class="card-title">Role Preview (Testing Mode)</div>
-        <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 10px;">Simulate what a Teacher login sees once you add a backend — finance, enquiries &amp; settings are hidden and batches are scoped to the selected teacher.</p>
+        <div class="card-title"><span class="ct-left">${ic('shield', 16)} Role Preview (Testing Mode)</span></div>
+        <p style="font-size:12.5px;color:var(--ink-muted);margin:0 0 10px;">Simulate a Teacher login — finance, enquiries &amp; settings are hidden and batches are scoped to the selected teacher.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select id="previewStaffPick" class="input-inline" style="flex:1;min-width:160px;">
             ${a.staff.length
               ? a.staff.map((st) => `<option value="${st.id}">${esc(st.name)} (${(st.batchIds || []).length} batches)</option>`).join('')
               : '<option value="">Add a teacher below first (or preview all batches)</option>'}
           </select>
-          <button class="btn btn-amber btn-sm" id="enterTeacherModeBtn">Preview Teacher View</button>
+          <button class="btn btn-primary btn-sm" id="enterTeacherModeBtn">Preview Teacher View</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Staff / Teachers Directory -->
   <div class="card section-gap">
     <div class="card-title">
       <span>Staff &amp; Teachers (${a.staff.length})</span>
-      <button class="btn btn-amber btn-sm" id="addStaffBtn">+ Add Teacher</button>
+      <button class="btn btn-primary btn-sm" id="addStaffBtn">${ic('plus', 14)} Add Teacher</button>
     </div>
     ${a.staff.length ? a.staff.map((st) => {
       const assigned = (st.batchIds || []).map((id) => batchById(id)?.name).filter(Boolean);
@@ -265,19 +259,18 @@ function renderSettings() {
         <div class="who">
           <div class="avatar">${esc((st.name[0] || 'T').toUpperCase())}</div>
           <div>
-            <div class="name">${esc(st.name)} <span class="pill-chip" style="margin-left:4px;">${esc(st.role || 'Faculty')}</span></div>
+            <div class="name">${esc(st.name)} <span class="pill-chip brand" style="margin-left:5px;">${esc(st.role || 'Faculty')}</span></div>
             <div class="submeta">${esc(st.subject || 'General')}${st.phone ? ' · ' + esc(st.phone) : ''}${st.salary ? ' · ' + fmtMoney(st.salary) + '/mo' : ''} · ${assigned.length ? esc(assigned.join(', ')) : 'All batches'}</div>
           </div>
         </div>
         <div class="row-actions">
-          <button class="icon-btn" data-editstaff="${st.id}" title="Edit">✎</button>
-          <button class="icon-btn danger" data-delstaff="${st.id}" title="Remove">✕</button>
+          <button class="icon-btn" data-editstaff="${st.id}" title="Edit">${ic('edit', 14)}</button>
+          <button class="icon-btn danger" data-delstaff="${st.id}" title="Remove">${ic('trash', 14)}</button>
         </div>
       </div>`;
-    }).join('') : emptyState('◉', 'No staff added yet', 'Add faculty members to assign batches and preview Teacher view.')}
+    }).join('') : emptyState(ic('users', 26), 'No staff added yet', 'Add faculty members to assign batches and preview Teacher view.')}
   </div>
 
-  <!-- WhatsApp Message Templates -->
   <div class="card">
     <div class="card-title">
       <span>WhatsApp Message Templates</span>
@@ -287,7 +280,7 @@ function renderSettings() {
         <button class="btn btn-ghost btn-xs" data-presetlang="hi">हिन्दी Preset</button>
       </div>
     </div>
-    <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Available placeholders (click to copy):</p>
+    <p style="font-size:12px;color:var(--ink-muted);margin:0 0 8px;">Placeholders (click to copy):</p>
     <div class="pill-group section-gap">
       ${chips.map((c) => `<span class="var-chip" data-copychip="${c}">${c}</span>`).join('')}
     </div>

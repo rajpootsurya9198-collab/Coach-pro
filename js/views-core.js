@@ -1,14 +1,25 @@
 /* ============================================================
-   COACHINGPRO v2 — Core Views: Login, Parent Portal, Shell,
-   Dashboard, Batches (Timetable/Syllabus/Analytics), Students
+   COACHINGPRO v3 — Core Views (Modern Clean SaaS UI)
+   Matches Figma: "CoachingPro v3 — Modern SaaS UI"
    ============================================================ */
 
-function emptyState(icon, title, sub, ctaHtml = '') {
+function emptyState(iconHtml, title, sub, ctaHtml = '') {
   return `<div class="empty-state">
-    <div class="ic">${icon || '◌'}</div>
+    <div class="ic">${iconHtml || ic('layers', 26)}</div>
     <div class="title">${esc(title)}</div>
     ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}
     ${ctaHtml ? `<div style="margin-top:14px;">${ctaHtml}</div>` : ''}
+  </div>`;
+}
+
+function statCard(label, value, sub, iconName, iconTone = '') {
+  return `<div class="stat-card">
+    <div class="stat-head">
+      <div class="label">${esc(label)}</div>
+      <div class="stat-ic ${iconTone}">${ic(iconName, 15)}</div>
+    </div>
+    <div class="value">${value}</div>
+    ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}
   </div>`;
 }
 
@@ -20,23 +31,26 @@ function renderLogin() {
     <div class="login-grid">
       <div class="login-aside">
         <div>
-          <div class="chalk-badge">CP</div>
-          <h2>CoachingPro</h2>
-          <p>A calm, fast workspace built for coaching centres — manage batches, fees, receipts, attendance, homework, tests &amp; enquiries in one place.</p>
+          <div class="login-brand-row">
+            <div class="chalk-badge">${ic('brand', 21)}</div>
+            <span style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:17px;color:#fff;">CoachingPro</span>
+          </div>
+          <h2>Run your coaching centre without the spreadsheets.</h2>
+          <p>A crisp, modern workspace for batches, fees, receipts, attendance, homework, tests, enquiries &amp; parent updates.</p>
           <div class="login-features">
-            <div class="login-feat"><span class="dot-ic">₹</span> Partial fee ledger, PDF receipts &amp; UPI QR reminders</div>
-            <div class="login-feat"><span class="dot-ic">✓</span> Attendance heatmap, holidays &amp; drop alerts</div>
-            <div class="login-feat"><span class="dot-ic">✎</span> Tests, leaderboards, recurring weak topics &amp; syllabus</div>
-            <div class="login-feat"><span class="dot-ic">◈</span> Lead CRM, WhatsApp templates &amp; parent portal links</div>
+            <div class="login-feat"><span class="dot-ic">${ic('wallet', 14)}</span> Partial fee ledger, PDF receipts &amp; UPI QR reminders</div>
+            <div class="login-feat"><span class="dot-ic">${ic('checkSquare', 14)}</span> Attendance heatmap, holidays &amp; drop alerts</div>
+            <div class="login-feat"><span class="dot-ic">${ic('award', 14)}</span> Tests, leaderboards, weak topics &amp; syllabus tracker</div>
+            <div class="login-feat"><span class="dot-ic">${ic('send', 14)}</span> Lead CRM, WhatsApp templates &amp; parent links</div>
           </div>
         </div>
         <div class="login-note">
-          <strong>Testing Mode (No Backend):</strong> All data stays privately in this browser's storage. Use Settings → Backup to export/restore JSON anytime.
+          <strong>Testing Mode (No Backend):</strong> All data stays privately in this browser. Export JSON backups anytime from Settings.
         </div>
       </div>
       <div class="login-card">
         <h1>${isSignup ? 'Create your centre' : 'Welcome back'}</h1>
-        <p class="sub">${isSignup ? 'Set up a local testing workspace for your coaching centre.' : 'Sign in to open your coaching centre workspace.'}</p>
+        <p class="sub">${isSignup ? 'Set up a local testing workspace in seconds.' : 'Sign in to open your coaching centre workspace.'}</p>
         <div class="err-box" id="loginErr"></div>
         <form id="loginForm">
           <div class="field">
@@ -50,7 +64,7 @@ function renderLogin() {
           <button type="submit" class="btn btn-primary btn-full">${isSignup ? 'Create Account' : 'Sign In'}</button>
         </form>
         <div class="login-divider">or explore instantly</div>
-        <button type="button" class="btn btn-amber btn-full" id="tryDemoBtn">Try Demo Centre (Pre-loaded Data)</button>
+        <button type="button" class="btn btn-ghost btn-full" id="tryDemoBtn">${ic('brand', 15)} Try Demo Centre (Pre-loaded Data)</button>
         <div class="login-toggle">
           ${isSignup
             ? `Already have an account? <a id="toSignin">Sign in</a>`
@@ -64,7 +78,7 @@ function renderLogin() {
 function renderParentPortal(snap) {
   if (!snap || !snap.s) {
     return `<div class="portal-wrap"><div class="portal-card"><div class="portal-body">
-      ${emptyState('!', 'Invalid parent link', 'This shareable link appears damaged or incomplete. Ask the coaching centre to send a fresh link.')}
+      ${emptyState(ic('alert', 28), 'Invalid parent link', 'This shareable link appears damaged or incomplete. Ask the coaching centre for a fresh link.')}
       <div style="text-align:center;"><a href="./" class="btn btn-primary">Open CoachingPro</a></div>
     </div></div></div>`;
   }
@@ -88,36 +102,40 @@ function renderParentPortal(snap) {
       </div>
       <div class="portal-body">
         <div class="grid grid-3">
-          <div class="stat-card"><div class="stripe stripe-sage"></div><div class="label">Attendance</div><div class="value">${snap.att.pct}%</div><div class="sub">P:${snap.att.p} A:${snap.att.a} L:${snap.att.l}</div></div>
-          <div class="stat-card"><div class="stripe stripe-amber"></div><div class="label">Fee Status</div><div style="margin-top:8px;"><span class="stamp ${feeCls}">${esc(snap.fee.st)}</span></div><div class="sub">Paid ${fm(snap.fee.paid)} / ${fm(snap.fee.net)}</div></div>
-          <div class="stat-card"><div class="stripe ${snap.fee.bal > 0 ? 'stripe-rust' : 'stripe-sage'}"></div><div class="label">Balance Due</div><div class="value">${fm(snap.fee.bal)}</div><div class="sub">${snap.fee.due ? 'Due ' + fmtDate(snap.fee.due) : '—'}</div></div>
+          ${statCard('Attendance', `${snap.att.pct}%`, `P:${snap.att.p} · A:${snap.att.a} · L:${snap.att.l}`, 'checkSquare', 'success')}
+          <div class="stat-card">
+            <div class="stat-head"><div class="label">Fee Status</div><div class="stat-ic warning">${ic('wallet', 15)}</div></div>
+            <div style="margin:6px 0 4px;"><span class="stamp ${feeCls}">${esc(snap.fee.st)}</span></div>
+            <div class="sub">Paid ${fm(snap.fee.paid)} / ${fm(snap.fee.net)}</div>
+          </div>
+          ${statCard('Balance Due', fm(snap.fee.bal), snap.fee.due ? 'Due ' + fmtDate(snap.fee.due) : '—', 'receipt', snap.fee.bal > 0 ? 'danger' : 'success')}
         </div>
         <div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin-bottom:7px;">Last 30 Days Attendance</div>
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:8px;">Last 30 Days Attendance</div>
           <div class="strip">${dots}</div>
         </div>
         ${snap.tests && snap.tests.length ? `<div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin-bottom:8px;">Recent Test Scores</div>
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:8px;">Recent Test Scores</div>
           ${snap.tests.map((t) => `<div class="list-row">
             <div><div class="name">${esc(t.n)}</div><div class="submeta">${fmtDate(t.d)}</div></div>
-            <div class="row-actions"><span class="mono" style="font-weight:700;">${t.t}/${t.m}</span><span class="pct-badge ${t.p >= 80 ? 'pct-good' : t.p >= 50 ? 'pct-mid' : 'pct-low'}">${t.p}%</span></div>
+            <div class="row-actions"><span class="mono" style="font-weight:600;color:var(--ink);">${t.t}/${t.m}</span><span class="pct-badge ${t.p >= 80 ? 'pct-good' : t.p >= 50 ? 'pct-mid' : 'pct-low'}">${t.p}%</span></div>
           </div>`).join('')}
         </div>` : ''}
         ${snap.weak && snap.weak.length ? `<div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--rust);margin-bottom:6px;">Topics to Revise</div>
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--danger);margin-bottom:6px;">Topics to Revise</div>
           <div class="pill-group">${snap.weak.map((w) => `<span class="pill-chip rust">${esc(w.t)} · ${w.p}%</span>`).join('')}</div>
         </div>` : ''}
         ${snap.hw && snap.hw.length ? `<div>
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin-bottom:8px;">Recent Homework</div>
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);margin-bottom:8px;">Recent Homework</div>
           ${snap.hw.map((h) => `<div class="list-row">
             <div><div class="name">${esc(h.t)}</div><div class="submeta">Due ${fmtDate(h.d)}</div></div>
             <span class="stamp ${h.st === 'done' ? 'stamp-paid' : h.st === 'late' ? 'stamp-partial' : 'stamp-unpaid'}">${esc(h.st)}</span>
           </div>`).join('')}
         </div>` : ''}
-        <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line);">
-          ${upiHref ? `<a class="btn btn-amber" href="${upiHref}">Pay Balance via UPI</a>` : ''}
-          ${snap.cp ? `<a class="btn btn-wa" href="${waLink(snap.cp, 'Hello, regarding ' + snap.s.n + ' (' + snap.s.b + ')...')}" target="_blank" rel="noopener">Message Centre on WhatsApp</a>` : ''}
-          <span style="margin-left:auto;font-size:11.5px;color:var(--ink-muted);align-self:center;">Read-only view</span>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);">
+          ${upiHref ? `<a class="btn btn-primary" href="${upiHref}">${ic('wallet', 15)} Pay Balance via UPI</a>` : ''}
+          ${snap.cp ? `<a class="btn btn-wa" href="${waLink(snap.cp, 'Hello, regarding ' + snap.s.n + ' (' + snap.s.b + ')...')}" target="_blank" rel="noopener">${ic('wa', 15)} Message Centre</a>` : ''}
+          <span style="margin-left:auto;font-size:11.5px;color:var(--ink-faint);align-self:center;">Read-only view</span>
         </div>
       </div>
     </div>
@@ -131,19 +149,19 @@ function getNavGroups() {
   const openLeads = a.leads.filter((l) => !['Enrolled', 'Lost'].includes(l.status)).length;
   const groups = [
     {
-      label: 'Main',
+      label: 'Workspace',
       items: [
-        { id: 'dashboard', label: 'Dashboard', ic: '●' },
-        { id: 'batches', label: 'Batches', ic: '■' },
-        { id: 'students', label: 'Students', ic: '◉', badge: visibleStudents().length || '' }
+        { id: 'dashboard', label: 'Dashboard', ic: 'grid' },
+        { id: 'batches', label: 'Batches', ic: 'layers', badge: visibleBatches().length || '' },
+        { id: 'students', label: 'Students', ic: 'users', badge: visibleStudents().length || '' }
       ]
     },
     {
       label: 'Daily',
       items: [
-        { id: 'attendance', label: 'Attendance', ic: '✓' },
-        { id: 'homework', label: 'Homework', ic: '▤' },
-        { id: 'tests', label: 'Tests', ic: '✎' }
+        { id: 'attendance', label: 'Attendance', ic: 'checkSquare' },
+        { id: 'homework', label: 'Homework', ic: 'book' },
+        { id: 'tests', label: 'Tests', ic: 'award' }
       ]
     }
   ];
@@ -151,15 +169,10 @@ function getNavGroups() {
     groups.push({
       label: 'Finance & Growth',
       items: [
-        { id: 'fees', label: 'Fees & Expenses', ic: '₹', badge: pendingFees || '' },
-        { id: 'leads', label: 'Enquiries', ic: '◎', badge: openLeads || '' }
-      ]
-    });
-    groups.push({
-      label: 'Tools',
-      items: [
-        { id: 'broadcast', label: 'Broadcast', ic: '◈' },
-        { id: 'settings', label: 'Settings', ic: '⚙' }
+        { id: 'fees', label: 'Fees & Expenses', ic: 'wallet', badge: pendingFees || '' },
+        { id: 'leads', label: 'Enquiries', ic: 'target', badge: openLeads || '' },
+        { id: 'broadcast', label: 'Broadcast', ic: 'send' },
+        { id: 'settings', label: 'Settings', ic: 'settings' }
       ]
     });
   }
@@ -171,62 +184,89 @@ function renderShell() {
   const teacher = isTeacherMode();
   const st = activeStaff();
   const groups = getNavGroups();
+  const initials = (a.name || 'CP').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'CP';
   const logoHtml = a.settings.logoDataUrl
     ? `<img src="${esc(a.settings.logoDataUrl)}" alt="logo"/>`
-    : 'CP';
+    : ic('brand', 17);
 
   const bnavItems = teacher
     ? [
-        { id: 'dashboard', label: 'Home', ic: '●' },
-        { id: 'attendance', label: 'Attend', ic: '✓' },
-        { id: 'homework', label: 'HW', ic: '▤' },
-        { id: 'tests', label: 'Tests', ic: '✎' }
+        { id: 'dashboard', label: 'Home', ic: 'grid' },
+        { id: 'attendance', label: 'Attend', ic: 'checkSquare' },
+        { id: 'homework', label: 'HW', ic: 'book' },
+        { id: 'tests', label: 'Tests', ic: 'award' }
       ]
     : [
-        { id: 'dashboard', label: 'Home', ic: '●' },
-        { id: 'attendance', label: 'Attend', ic: '✓' },
-        { id: 'fees', label: 'Fees', ic: '₹' },
-        { id: 'students', label: 'Students', ic: '◉' }
+        { id: 'dashboard', label: 'Home', ic: 'grid' },
+        { id: 'attendance', label: 'Attend', ic: 'checkSquare' },
+        { id: 'fees', label: 'Fees', ic: 'wallet' },
+        { id: 'students', label: 'Students', ic: 'users' }
       ];
+
+  const isDash = ui.screen === 'dashboard';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const todayDay = WEEKDAYS[new Date().getDay()];
 
   return `
   <div class="shell">
     ${ui.sidebarOpen ? `<div class="overlay" id="ovl"></div>` : ''}
     <aside class="sidebar ${ui.sidebarOpen ? 'open' : ''}" aria-label="Primary Navigation">
-      <div class="brand"><div class="mark">${logoHtml}</div><div class="name">CoachingPro</div></div>
-      <div class="centre-pill">
-        <div class="centre-name">${esc(a.name)}</div>
-        <div class="centre-role">${teacher ? `Teacher View · ${esc(st ? st.name : 'Faculty')}` : 'Owner View'}</div>
+      <div class="brand-header">
+        <div class="brand-mark">${logoHtml}</div>
+        <div class="brand-text">
+          <div class="brand-name">CoachingPro</div>
+          <div class="centre-name">${esc(a.name)}</div>
+        </div>
       </div>
       ${groups.map((g) => `
         <div class="nav-group-label">${g.label}</div>
         ${g.items.map((n) => `
           <div class="nav-item ${ui.screen === n.id ? 'active' : ''}" data-nav="${n.id}" role="button" tabindex="0">
-            <span class="ic">${n.ic}</span>
+            <span class="nav-ic">${ic(n.ic, 16)}</span>
             <span>${n.label}</span>
             ${n.badge ? `<span class="nav-badge">${n.badge}</span>` : ''}
           </div>
         `).join('')}
       `).join('')}
       <div class="sidebar-foot">
-        <div class="testing-chip" id="goBackupBtn" title="Data is stored locally in this browser">Local Testing Mode · Backup</div>
-        <button class="btn logout-btn btn-sm" id="logoutBtn">Log Out</button>
+        <div class="user-card" id="goBackupBtn" title="Open Settings & Backup">
+          <div class="u-av">${esc(initials)}</div>
+          <div style="min-width:0;">
+            <div class="u-role">${teacher ? esc(st ? st.name : 'Teacher') : 'Owner'}</div>
+            <div class="u-mode">${teacher ? 'Teacher preview' : 'Local Mode · Backup'}</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm logout-btn" id="logoutBtn">${ic('logout', 14)} Log Out</button>
       </div>
     </aside>
+
     <div class="content-wrap">
       <div class="mobile-topbar">
-        <div class="brand"><div class="mark">CP</div>${esc(a.name)}</div>
-        <button class="btn btn-ghost btn-sm" id="menuBtn" style="color:var(--paper);border-color:rgba(255,255,255,0.28);background:transparent;">☰ Menu</button>
+        <div class="brand"><div class="mark">${ic('brand', 15)}</div>${esc(a.name)}</div>
+        <button class="btn btn-ghost btn-sm" id="menuBtn" aria-label="Open Menu">${ic('menu', 16)}</button>
       </div>
       ${teacher ? `<div class="role-banner">
         <span>Previewing as Teacher (${esc(st ? st.name : 'Assigned Batches')}) — Finance, Enquiries &amp; Settings are hidden.</span>
-        <button class="btn btn-primary btn-xs" id="exitTeacherMode">Switch back to Owner</button>
+        <button class="btn btn-dark btn-xs" id="exitTeacherMode">Switch back to Owner</button>
       </div>` : ''}
+      ${isDash ? `<header class="app-topbar">
+        <div>
+          <h1>${greeting}</h1>
+          <div class="subtitle">${fmtDate(todayStr())} · ${todayDay} · ${visibleBatches().length} active batch${visibleBatches().length === 1 ? '' : 'es'}</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost btn-sm" id="dashMarkAtt">${ic('checkSquare', 14)} Mark Attendance</button>
+          ${!teacher ? `<button class="btn btn-ghost btn-sm" id="dashRecordFee">${ic('wallet', 14)} Record Fee</button>` : ''}
+          <button class="btn btn-primary btn-sm" id="dashAddStudent">${ic('plus', 14)} Add Student</button>
+        </div>
+      </header>` : ''}
       <main class="main">${renderScreen()}</main>
     </div>
+
     <nav class="bottom-nav" aria-label="Quick Navigation">
-      ${bnavItems.map((n) => `<button type="button" class="bnav-item ${ui.screen === n.id ? 'active' : ''}" data-nav="${n.id}"><span class="ic">${n.ic}</span><span>${n.label}</span></button>`).join('')}
-      <button type="button" class="bnav-item" id="bnavMore"><span class="ic">☰</span><span>More</span></button>
+      ${bnavItems.map((n) => `<button type="button" class="bnav-item ${ui.screen === n.id ? 'active' : ''}" data-nav="${n.id}">${ic(n.ic, 19)}<span>${n.label}</span></button>`).join('')}
+      <button type="button" class="bnav-item" id="bnavMore">${ic('menu', 19)}<span>More</span></button>
     </nav>
   </div>
   ${renderModals()}`;
@@ -252,7 +292,7 @@ function renderScreen() {
   }
 }
 
-/* ---------------- DASHBOARD ---------------- */
+/* ---------------- DASHBOARD (matches Figma exactly) ---------------- */
 function renderDashboard() {
   const a = acct();
   const teacher = isTeacherMode();
@@ -289,51 +329,36 @@ function renderDashboard() {
     .filter((b) => (b.days || []).includes(todayDay))
     .sort((x, y) => (x.startTime || '').localeCompare(y.startTime || ''));
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-
   return `
-  <div class="topbar">
-    <div>
-      <h1>${greeting}</h1>
-      <div class="subtitle">${fmtDate(todayStr())} · ${todayDay} · ${batches.length} active batch${batches.length === 1 ? '' : 'es'}</div>
-    </div>
-    <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm" id="dashMarkAtt">✓ Mark Attendance</button>
-      ${!teacher ? `<button class="btn btn-ghost btn-sm" id="dashRecordFee">₹ Record Fee</button>` : ''}
-      <button class="btn btn-amber btn-sm" id="dashAddStudent">+ Add Student</button>
-    </div>
-  </div>
-
   <div class="grid grid-4 section-gap">
-    <div class="stat-card"><div class="stripe stripe-board"></div><div class="label">Students</div><div class="value">${studs.length}</div><div class="sub">${batches.length} batch${batches.length === 1 ? '' : 'es'}</div></div>
+    ${statCard('Students', studs.length, `${batches.length} active batch${batches.length === 1 ? '' : 'es'}`, 'users', '')}
     ${teacher
-      ? `<div class="stat-card"><div class="stripe stripe-amber"></div><div class="label">Homework Active</div><div class="value">${a.homework.filter((h) => batches.some((b) => b.id === h.batchId)).length}</div><div class="sub">In your batches</div></div>`
-      : `<div class="stat-card"><div class="stripe stripe-sage"></div><div class="label">Collected (${monthLabel(thisMonth).split(' ')[0]})</div><div class="value">${fmtMoney(fin.collected)}</div><div class="sub">${fin.txCount} payment${fin.txCount === 1 ? '' : 's'}</div></div>`}
-    <div class="stat-card"><div class="stripe ${avgAtt >= 80 ? 'stripe-sage' : avgAtt >= 60 ? 'stripe-amber' : 'stripe-rust'}"></div><div class="label">Avg Attendance</div><div class="value">${avgAtt}%</div><div class="sub">${dropFlags.length ? dropFlags.length + ' dropping' : 'Stable trend'}</div></div>
+      ? statCard('Homework Active', a.homework.filter((h) => batches.some((b) => b.id === h.batchId)).length, 'In your assigned batches', 'book', 'warning')
+      : statCard(`Collected (${monthLabel(thisMonth).split(' ')[0]})`, fmtMoney(fin.collected), `${fin.txCount} payment${fin.txCount === 1 ? '' : 's'} recorded`, 'wallet', 'success')}
+    ${statCard('Avg Attendance', `${avgAtt}%`, dropFlags.length ? `${dropFlags.length} student${dropFlags.length === 1 ? '' : 's'} dropping` : 'Stable trend', 'checkSquare', avgAtt >= 80 ? 'success' : avgAtt >= 60 ? 'warning' : 'danger')}
     ${teacher
-      ? `<div class="stat-card"><div class="stripe stripe-sage"></div><div class="label">Tests Logged</div><div class="value">${a.tests.filter((t) => batches.some((b) => b.id === t.batchId)).length}</div><div class="sub">Across assigned batches</div></div>`
-      : `<div class="stat-card"><div class="stripe ${fin.profit >= 0 ? 'stripe-amber' : 'stripe-rust'}"></div><div class="label">Net Profit (${monthLabel(thisMonth).split(' ')[0]})</div><div class="value">${fmtMoney(fin.profit)}</div><div class="sub">${feeStats.pending} fee${feeStats.pending === 1 ? '' : 's'} pending (${fmtMoney(feeStats.pendingAmount)})</div></div>`}
+      ? statCard('Tests Logged', a.tests.filter((t) => batches.some((b) => b.id === t.batchId)).length, 'Across assigned batches', 'award', '')
+      : statCard(`Net Profit (${monthLabel(thisMonth).split(' ')[0]})`, fmtMoney(fin.profit), `${fmtMoney(feeStats.pendingAmount)} fees pending`, fin.profit >= 0 ? 'trendUp' : 'trendDown', fin.profit >= 0 ? '' : 'danger')}
   </div>
 
   ${(upcomingFees.length || overdueLeads.length || dropFlags.length) ? `
   <div class="grid ${(!teacher && (upcomingFees.length || overdueLeads.length) && dropFlags.length) ? 'grid-2' : ''} section-gap">
     ${(upcomingFees.length || overdueLeads.length) ? `<div class="alert-banner">
-      <h3>⚠ Action Needed Today</h3>
+      <h3><span class="stat-ic warning" style="width:26px;height:26px;">${ic('alert', 14)}</span> Action Needed Today</h3>
       ${upcomingFees.slice(0, 4).map((s) => `<div class="alert-item">
-        <span><strong>${esc(s.name)}</strong> <span style="color:var(--ink-soft);">· fee due ${fmtDateShort(s.deadlineDate)}</span></span>
-        <span class="mono" style="font-size:12px;font-weight:700;color:var(--rust);">${daysToDeadline(s)}d left</span>
+        <span><strong>${esc(s.name)}</strong> <span style="color:var(--ink-muted);">· fee due ${fmtDateShort(s.deadlineDate)}</span></span>
+        <span class="mono" style="font-size:12px;font-weight:600;color:var(--warning);">${daysToDeadline(s)}d left</span>
       </div>`).join('')}
       ${overdueLeads.slice(0, 3).map((l) => `<div class="alert-item">
-        <span><strong>${esc(l.name)}</strong> <span style="color:var(--ink-soft);">· lead follow-up (${esc(l.status)})</span></span>
-        <button class="btn btn-ghost btn-xs" data-nav="leads">Open</button>
+        <span><strong>${esc(l.name)}</strong> <span style="color:var(--ink-muted);">· ${esc(l.status)}</span></span>
+        <button class="btn btn-ghost btn-xs" data-nav="leads">Open ${ic('arrowRight', 12)}</button>
       </div>`).join('')}
     </div>` : ''}
-    ${dropFlags.length ? `<div class="alert-banner rust">
-      <h3>↘ Attendance Dropping (${dropFlags.length})</h3>
+    ${dropFlags.length ? `<div class="alert-banner">
+      <h3><span class="stat-ic danger" style="width:26px;height:26px;">${ic('alert', 14)}</span> Attendance Dropping (${dropFlags.length})</h3>
       ${dropFlags.slice(0, 4).map((f) => `<div class="alert-item">
-        <span><strong>${esc(f.name)}</strong> <span style="color:var(--ink-soft);">· ${esc(batchById(f.batchId)?.name || '')}</span></span>
-        <span class="mono" style="font-size:12px;font-weight:700;color:var(--rust);">${f.priorPct !== null ? f.priorPct + '% → ' : ''}${f.recentPct}%</span>
+        <span><strong>${esc(f.name)}</strong> <span style="color:var(--ink-muted);">· ${esc(batchById(f.batchId)?.name || '')}</span></span>
+        <span class="mono" style="font-size:12px;font-weight:600;color:var(--danger);">${f.priorPct !== null ? f.priorPct + '% → ' : ''}${f.recentPct}%</span>
       </div>`).join('')}
     </div>` : ''}
   </div>` : ''}
@@ -341,34 +366,34 @@ function renderDashboard() {
   <div class="grid grid-main-side section-gap">
     ${!teacher
       ? `<div class="card">
-          <div class="card-title"><span>Revenue vs Expenses (6 Months)</span><button class="btn btn-ghost btn-xs" data-nav="fees">View Ledger →</button></div>
+          <div class="card-title"><span>Revenue vs Expenses (6 Months)</span><button class="btn btn-ghost btn-xs" data-nav="fees">View Ledger ${ic('arrowRight', 12)}</button></div>
           ${renderRevenueExpenseChart(lastNMonths(6))}
         </div>`
       : `<div class="card">
-          <div class="card-title"><span>Recent Homework</span><button class="btn btn-ghost btn-xs" data-nav="homework">Manage →</button></div>
+          <div class="card-title"><span>Recent Homework</span><button class="btn btn-ghost btn-xs" data-nav="homework">Manage ${ic('arrowRight', 12)}</button></div>
           ${a.homework.filter((h) => batches.some((b) => b.id === h.batchId)).slice(-4).reverse().map((h) => {
             const st = studentsInBatch(h.batchId);
             const done = st.filter((s) => h.status && h.status[s.id] === 'done').length;
             return `<div class="list-row"><div><div class="name">${esc(h.title)}</div><div class="submeta">${esc(batchById(h.batchId)?.name || '')} · Due ${fmtDateShort(h.dueDate)}</div></div><span class="pct-badge ${st.length && done / st.length >= 0.8 ? 'pct-good' : 'pct-mid'}">${done}/${st.length}</span></div>`;
-          }).join('') || emptyState('▤', 'No homework yet', 'Assign homework from the Homework tab.')}
+          }).join('') || emptyState(ic('book', 26), 'No homework yet', 'Assign homework from the Homework tab.')}
         </div>`}
     <div class="card">
-      <div class="card-title"><span>Today's Timetable (${todayDay})</span><button class="btn btn-ghost btn-xs" data-nav="batches">All Batches →</button></div>
+      <div class="card-title"><span>Today's Timetable (${todayDay})</span><button class="btn btn-ghost btn-xs" data-nav="batches">All Batches ${ic('arrowRight', 12)}</button></div>
       ${todaysClasses.length
         ? todaysClasses.map((b) => {
           const teacherObj = staffById(b.teacherId);
-          return `<div class="list-row" style="cursor:pointer;" data-batch="${b.id}">
+          return `<div class="list-row" style="cursor:pointer;background:var(--bg);" data-batch="${b.id}">
             <div class="who">
-              <div class="avatar">${esc((b.name[0] || 'B').toUpperCase())}</div>
-              <div>
+              <div class="stat-ic" style="width:34px;height:34px;">${ic('clock', 16)}</div>
+              <div style="min-width:0;">
                 <div class="name">${esc(b.name)}</div>
                 <div class="submeta">${esc(b.startTime || '—')}${b.endTime ? '–' + esc(b.endTime) : ''}${b.room ? ' · ' + esc(b.room) : ''}${teacherObj ? ' · ' + esc(teacherObj.name) : ''}</div>
               </div>
             </div>
-            <span class="pill-chip">${studentsInBatch(b.id).length} stu</span>
+            <span class="pill-chip" style="background:var(--surface);border-color:var(--border);">${studentsInBatch(b.id).length} stu</span>
           </div>`;
         }).join('')
-        : emptyState('◷', 'No classes scheduled today', `Add class days (${todayDay}) on any batch to see your timetable here.`)}
+        : emptyState(ic('clock', 26), 'No classes scheduled today', `Add class days (${todayDay}) on any batch to see your timetable here.`)}
     </div>
   </div>
 
@@ -382,14 +407,14 @@ function renderDashboard() {
           <div style="flex:1;min-width:140px;">
             <div class="name">${esc(b.name)}</div>
             <div class="submeta">${studentsInBatch(b.id).length} students · Syllabus ${syl}%${att !== null ? ' · Att ' + att + '%' : ''}</div>
-            <div class="progress" style="margin-top:6px;"><span style="width:${syl}%;"></span></div>
+            <div class="progress ${syl >= 75 ? 'sage' : ''}" style="margin-top:6px;"><span style="width:${syl}%;"></span></div>
           </div>
           <span class="pill-chip truncate" title="${esc(b.subject || 'Batch')}">${b.subject ? esc(b.subject) : 'Batch'}</span>
         </div>`;
-      }).join('') || emptyState('■', 'No batches yet', 'Create your first batch to organize students.')}
+      }).join('') || emptyState(ic('layers', 26), 'No batches yet', 'Create your first batch to organize students.')}
     </div>
     <div class="card">
-      <div class="card-title"><span>Recently Added Students</span><button class="btn btn-ghost btn-xs" data-nav="students">View All →</button></div>
+      <div class="card-title"><span>Recently Added Students</span><button class="btn btn-ghost btn-xs" data-nav="students">View All ${ic('arrowRight', 12)}</button></div>
       ${studs.slice(-5).reverse().map((s) => {
         const st = computeStatus(s);
         return `<div class="list-row">
@@ -399,7 +424,7 @@ function renderDashboard() {
           </div>
           ${!teacher ? `<span class="stamp ${st === 'paid' ? 'stamp-paid' : st === 'partial' ? 'stamp-partial' : 'stamp-unpaid'}">${st}</span>` : ''}
         </div>`;
-      }).join('') || emptyState('◉', 'No students yet', 'Add students or try the Demo Centre from login.')}
+      }).join('') || emptyState(ic('users', 26), 'No students yet', 'Add students or try the Demo Centre from login.')}
     </div>
   </div>`;
 }
@@ -411,7 +436,7 @@ function renderBatches() {
   return `
   <div class="topbar">
     <div><h1>Batches</h1><div class="subtitle">${batches.length} batch${batches.length === 1 ? '' : 'es'} with timetables &amp; syllabus tracking</div></div>
-    ${!teacher ? `<button class="btn btn-amber" id="addBatchBtn">+ New Batch</button>` : ''}
+    ${!teacher ? `<button class="btn btn-primary" id="addBatchBtn">${ic('plus', 15)} New Batch</button>` : ''}
   </div>
   <div class="grid grid-3">
     ${batches.map((b) => {
@@ -424,23 +449,23 @@ function renderBatches() {
       return `<div class="entity-card" data-batch="${b.id}">
         <div class="swatch-row">
           <div class="swatch">${esc((b.name[0] || 'B').toUpperCase())}</div>
-          ${b.monthlyFee && !teacher ? `<span class="pill-chip amber">${fmtMoney(b.monthlyFee)}/mo</span>` : ''}
+          ${b.monthlyFee && !teacher ? `<span class="pill-chip brand">${fmtMoney(b.monthlyFee)}/mo</span>` : ''}
         </div>
         <h3>${esc(b.name)}</h3>
         <div class="meta">${esc(b.subject || 'General')} · ${esc(schedule)}</div>
         <div class="meta">${st ? 'Faculty: ' + esc(st.name) : ''}${b.room ? (st ? ' · ' : '') + esc(b.room) : ''}</div>
         <div style="margin-top:4px;">
-          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-muted);margin-bottom:5px;">
             <span>Syllabus progress</span><span class="mono">${syl}%</span>
           </div>
-          <div class="progress ${syl >= 70 ? '' : 'amber'}"><span style="width:${syl}%;"></span></div>
+          <div class="progress ${syl >= 75 ? 'sage' : ''}"><span style="width:${syl}%;"></span></div>
         </div>
         <div class="foot-row">
           <span>${studs.length} student${studs.length === 1 ? '' : 's'}</span>
-          ${!teacher ? `<span class="p">● ${paid} paid</span><span class="u">● ${pending} due</span>` : ''}
+          ${!teacher ? `<span class="p">${paid} paid</span><span class="u">${pending} due</span>` : ''}
         </div>
       </div>`;
-    }).join('') || `<div style="grid-column:1/-1;">${emptyState('■', 'No batches yet', 'Create your first batch with timings and syllabus.')}</div>`}
+    }).join('') || `<div style="grid-column:1/-1;">${emptyState(ic('layers', 28), 'No batches yet', 'Create your first batch with timings and syllabus.')}</div>`}
   </div>`;
 }
 
@@ -462,7 +487,7 @@ function renderBatchDetail(batchId) {
   return `
   <div class="topbar">
     <div>
-      <div class="back-link" id="backToBatches">← All Batches</div>
+      <div class="back-link" id="backToBatches">${ic('arrowLeft', 14)} All Batches</div>
       <h1>${esc(b.name)}</h1>
       <div class="subtitle">
         ${esc(b.subject || 'General')} · ${studs.length} student${studs.length === 1 ? '' : 's'}
@@ -471,9 +496,9 @@ function renderBatchDetail(batchId) {
       </div>
     </div>
     <div class="topbar-actions">
-      ${!teacher ? `<button class="btn btn-ghost btn-sm" id="editBatchBtn" data-editbatch="${b.id}">✎ Edit Batch</button>` : ''}
-      ${!teacher ? `<button class="btn btn-rust btn-sm" id="delBatchBtn" data-delbatch="${b.id}">Delete</button>` : ''}
-      <button class="btn btn-amber btn-sm" id="addStudentToBatch" data-batch="${b.id}">+ Add Student</button>
+      ${!teacher ? `<button class="btn btn-ghost btn-sm" id="editBatchBtn" data-editbatch="${b.id}">${ic('edit', 14)} Edit Batch</button>` : ''}
+      ${!teacher ? `<button class="btn btn-rust btn-sm" id="delBatchBtn" data-delbatch="${b.id}">${ic('trash', 14)} Delete</button>` : ''}
+      <button class="btn btn-primary btn-sm" id="addStudentToBatch" data-batch="${b.id}">${ic('plus', 14)} Add Student</button>
     </div>
   </div>
 
@@ -488,7 +513,7 @@ function renderBatchDetail(batchId) {
       <input class="search-box" placeholder="Search name or roll no..." id="batchSearch" value="${esc(ui.search)}"/>
     </div>
     <div class="card">
-      ${filtered.map((s) => studentRowFull(s)).join('') || emptyState('◉', 'No students match', 'Add a student and assign them to this batch.')}
+      ${filtered.map((s) => studentRowFull(s)).join('') || emptyState(ic('users', 26), 'No students match', 'Add a student and assign them to this batch.')}
     </div>
   ` : ''}
 
@@ -499,24 +524,24 @@ function renderBatchDetail(batchId) {
           <span>Syllabus Chapters (${b.syllabus.filter((c) => c.done).length}/${b.syllabus.length})</span>
           <span class="pct-badge ${sylPct >= 75 ? 'pct-good' : 'pct-mid'}">${sylPct}%</span>
         </div>
-        <div class="progress section-gap"><span style="width:${sylPct}%;"></span></div>
+        <div class="progress ${sylPct >= 75 ? 'sage' : ''} section-gap"><span style="width:${sylPct}%;"></span></div>
         <form id="addChapterForm" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
           <input id="newChapterTitle" class="input-inline" style="flex:2;min-width:180px;" placeholder="Add chapter / topic (e.g. Trigonometry)" required/>
-          <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+          <button type="submit" class="btn btn-primary btn-sm">${ic('plus', 14)} Add</button>
         </form>
         ${b.syllabus.map((c) => `<div class="syllabus-row ${c.done ? 'done' : ''}">
           <input type="checkbox" data-togglechap="${c.id}" ${c.done ? 'checked' : ''} aria-label="Mark ${esc(c.title)} complete"/>
           <div style="flex:1;min-width:0;">
-            <div class="chap-title" style="font-weight:600;font-size:13.5px;">${esc(c.title)}</div>
+            <div class="chap-title" style="font-weight:600;font-size:13.5px;color:var(--ink);">${esc(c.title)}</div>
             <div class="submeta" style="font-size:11.5px;color:var(--ink-muted);">${c.done && c.taughtDate ? 'Completed ' + fmtDate(c.taughtDate) : 'Pending'}${c.note ? ' · ' + esc(c.note) : ''}</div>
           </div>
-          <button type="button" class="icon-btn danger" data-delchap="${c.id}" title="Remove chapter">✕</button>
-        </div>`).join('') || emptyState('▤', 'No syllabus chapters yet', 'Add chapters above to track completion.')}
+          <button type="button" class="icon-btn danger" data-delchap="${c.id}" title="Remove chapter">${ic('x', 14)}</button>
+        </div>`).join('') || emptyState(ic('book', 26), 'No syllabus chapters yet', 'Add chapters above to track completion.')}
       </div>
       <div class="card">
         <div class="card-title">Weekly Schedule</div>
         <div class="pill-group section-gap">
-          ${WEEKDAYS.map((d) => `<span class="pill-chip ${b.days.includes(d) ? 'sage' : ''}" style="${b.days.includes(d) ? '' : 'opacity:0.45;'}">${d}</span>`).join('')}
+          ${WEEKDAYS.map((d) => `<span class="pill-chip ${b.days.includes(d) ? 'brand' : ''}" style="${b.days.includes(d) ? '' : 'opacity:0.45;'}">${d}</span>`).join('')}
         </div>
         <div class="list-row"><span class="submeta">Timing</span><strong class="mono">${esc(b.startTime || '—')} – ${esc(b.endTime || '—')}</strong></div>
         <div class="list-row"><span class="submeta">Room</span><strong>${esc(b.room || '—')}</strong></div>
@@ -528,9 +553,9 @@ function renderBatchDetail(batchId) {
 
   ${ui.batchTab === 'analytics' ? `
     <div class="grid grid-3 section-gap">
-      <div class="stat-card"><div class="stripe stripe-sage"></div><div class="label">Avg Attendance</div><div class="value">${avgAtt !== null ? avgAtt + '%' : '—'}</div></div>
-      <div class="stat-card"><div class="stripe stripe-amber"></div><div class="label">Tests Taken</div><div class="value">${batchTests.length}</div></div>
-      <div class="stat-card"><div class="stripe stripe-board"></div><div class="label">Syllabus Done</div><div class="value">${sylPct}%</div></div>
+      ${statCard('Avg Attendance', avgAtt !== null ? avgAtt + '%' : '—', '', 'checkSquare', 'success')}
+      ${statCard('Tests Taken', batchTests.length, '', 'award', '')}
+      ${statCard('Syllabus Done', `${sylPct}%`, '', 'book', 'warning')}
     </div>
     <div class="grid grid-2">
       <div class="card">
@@ -538,7 +563,7 @@ function renderBatchDetail(batchId) {
         ${weakList.length ? weakList.map((w) => `<div class="list-row">
           <div><div class="name">${esc(w.topic)}</div><div class="submeta">Flagged ${w.hits} time${w.hits === 1 ? '' : 's'} across tests</div></div>
           <span class="pct-badge pct-low">${w.avgPct}% avg</span>
-        </div>`).join('') : emptyState('✓', 'No recurring weak topics', 'Once tests are scored, repeat weak topics show up here.')}
+        </div>`).join('') : emptyState(ic('check', 26), 'No recurring weak topics', 'Once tests are scored, repeat weak topics show up here.')}
       </div>
       <div class="card">
         <div class="card-title">Batch Tests</div>
@@ -548,7 +573,7 @@ function renderBatchDetail(batchId) {
             <div><div class="name">${esc(t.name)}</div><div class="submeta">${fmtDate(t.date)} · ${an.count} scored</div></div>
             <span class="pct-badge ${an.avg >= 75 ? 'pct-good' : an.avg >= 50 ? 'pct-mid' : 'pct-low'}">${an.avg}% avg</span>
           </div>`;
-        }).join('') || emptyState('✎', 'No tests for this batch', 'Create a test from the Tests tab.')}
+        }).join('') || emptyState(ic('award', 26), 'No tests for this batch', 'Create a test from the Tests tab.')}
       </div>
     </div>
   ` : ''}`;
@@ -564,7 +589,7 @@ function studentRowFull(s) {
     <div class="who clickable" data-openstudent="${s.id}">
       <div class="avatar">${esc((s.name[0] || 'S').toUpperCase())}</div>
       <div style="min-width:0;">
-        <div class="name">${esc(s.name)} ${s.rollNo ? `<span class="mono" style="font-size:11.5px;color:var(--ink-muted);font-weight:500;">#${esc(s.rollNo)}</span>` : ''}</div>
+        <div class="name">${esc(s.name)} ${s.rollNo ? `<span class="mono" style="font-size:11.5px;color:var(--ink-faint);font-weight:500;">#${esc(s.rollNo)}</span>` : ''}</div>
         <div class="submeta">
           ${esc(b ? b.name : 'Unassigned')}
           ${s.classLevel ? ' · ' + esc(s.classLevel) : ''}
@@ -576,10 +601,10 @@ function studentRowFull(s) {
     </div>
     <div class="row-actions">
       ${!teacher ? `<span class="stamp ${f.status === 'paid' ? 'stamp-paid' : f.status === 'partial' ? 'stamp-partial' : 'stamp-unpaid'}">${f.status}</span>` : ''}
-      ${!teacher ? `<button class="icon-btn" title="Record Payment" data-recordpay="${s.id}">₹</button>` : ''}
-      <button class="icon-btn wa" title="WhatsApp Fee Reminder" data-wa-student="${s.id}">◈</button>
-      <button class="icon-btn" title="Edit" data-editstudent="${s.id}">✎</button>
-      ${!teacher ? `<button class="icon-btn danger" title="Delete" data-delstudent="${s.id}">✕</button>` : ''}
+      ${!teacher ? `<button class="icon-btn" title="Record Payment" data-recordpay="${s.id}">${ic('wallet', 14)}</button>` : ''}
+      <button class="icon-btn wa" title="WhatsApp Fee Reminder" data-wa-student="${s.id}">${ic('wa', 14)}</button>
+      <button class="icon-btn" title="Edit" data-editstudent="${s.id}">${ic('edit', 14)}</button>
+      ${!teacher ? `<button class="icon-btn danger" title="Delete" data-delstudent="${s.id}">${ic('trash', 14)}</button>` : ''}
     </div>
   </div>`;
 }
@@ -607,8 +632,8 @@ function renderStudentsScreen() {
   <div class="topbar">
     <div><h1>Students</h1><div class="subtitle">${filtered.length} of ${all.length} student${all.length === 1 ? '' : 's'}</div></div>
     <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm" id="exportStudentsCsv">⭳ CSV</button>
-      <button class="btn btn-amber btn-sm" id="addStudentBtn">+ Add Student</button>
+      <button class="btn btn-ghost btn-sm" id="exportStudentsCsv">${ic('download', 14)} CSV</button>
+      <button class="btn btn-primary btn-sm" id="addStudentBtn">${ic('plus', 14)} Add Student</button>
     </div>
   </div>
   <div class="filter-bar">
@@ -629,6 +654,6 @@ function renderStudentsScreen() {
     </select>` : ''}
   </div>
   <div class="card">
-    ${filtered.map((s) => studentRowFull(s)).join('') || emptyState('◉', 'No students found', all.length ? 'Try clearing filters or search terms.' : 'Click "Add Student" to enroll your first student.')}
+    ${filtered.map((s) => studentRowFull(s)).join('') || emptyState(ic('users', 26), 'No students found', all.length ? 'Try clearing filters or search terms.' : 'Click "Add Student" to enroll your first student.')}
   </div>`;
 }

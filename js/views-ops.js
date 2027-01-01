@@ -1,6 +1,6 @@
 /* ============================================================
-   COACHINGPRO v2 — Operations Views: Fees & Expenses,
-   Attendance (Holidays/Reports), Homework, Tests & Analytics
+   COACHINGPRO v3 — Operations Views (Modern Clean SaaS UI)
+   Fees & Expenses, Attendance, Homework, Tests & Analytics
    ============================================================ */
 
 /* ---------------- FEES, LEDGER & EXPENSES ---------------- */
@@ -16,22 +16,23 @@ function renderFees() {
   const expList = a.expenses.filter((e) => monthKeyOf(e.date) === ui.expenseMonth).sort((x, y) => (y.date || '').localeCompare(x.date || ''));
 
   const listMatches = (x) => !q || x.s.name.toLowerCase().includes(q) || (x.s.rollNo || '').toLowerCase().includes(q);
+  const monShort = monthLabel(ui.expenseMonth).split(' ')[0];
 
   return `
   <div class="topbar">
     <div><h1>Fees &amp; Expenses</h1><div class="subtitle">Partial payments, receipt ledger, UPI reminders &amp; monthly profit</div></div>
     <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm" id="exportFeesCsv">⭳ Ledger CSV</button>
-      <button class="btn btn-ghost btn-sm" id="addExpenseBtn">+ Expense</button>
-      ${pendingList.length ? `<button class="btn btn-amber btn-sm" id="sendAllPendingBtn">Remind All Pending (${pendingList.length})</button>` : ''}
+      <button class="btn btn-ghost btn-sm" id="exportFeesCsv">${ic('download', 14)} Ledger CSV</button>
+      <button class="btn btn-ghost btn-sm" id="addExpenseBtn">${ic('plus', 14)} Expense</button>
+      ${pendingList.length ? `<button class="btn btn-primary btn-sm" id="sendAllPendingBtn">${ic('wa', 14)} Remind Pending (${pendingList.length})</button>` : ''}
     </div>
   </div>
 
   <div class="grid grid-4 section-gap">
-    <div class="stat-card"><div class="stripe stripe-sage"></div><div class="label">Collected (${monthLabel(ui.expenseMonth).split(' ')[0]})</div><div class="value">${fmtMoney(fin.collected)}</div><div class="sub">${fin.txCount} transaction${fin.txCount === 1 ? '' : 's'}</div></div>
-    <div class="stat-card"><div class="stripe stripe-rust"></div><div class="label">Pending Dues</div><div class="value">${fmtMoney(pendingAmt)}</div><div class="sub">${pendingList.length} student${pendingList.length === 1 ? '' : 's'}</div></div>
-    <div class="stat-card"><div class="stripe stripe-slate"></div><div class="label">Expenses (${monthLabel(ui.expenseMonth).split(' ')[0]})</div><div class="value">${fmtMoney(fin.expenses)}</div><div class="sub">${expList.length} item${expList.length === 1 ? '' : 's'}</div></div>
-    <div class="stat-card"><div class="stripe ${fin.profit >= 0 ? 'stripe-amber' : 'stripe-rust'}"></div><div class="label">Net Profit</div><div class="value">${fmtMoney(fin.profit)}</div><div class="sub">${fin.collected ? Math.round((fin.profit / fin.collected) * 100) + '% margin' : '—'}</div></div>
+    ${statCard(`Collected (${monShort})`, fmtMoney(fin.collected), `${fin.txCount} transaction${fin.txCount === 1 ? '' : 's'}`, 'wallet', 'success')}
+    ${statCard('Pending Dues', fmtMoney(pendingAmt), `${pendingList.length} student${pendingList.length === 1 ? '' : 's'}`, 'alert', 'danger')}
+    ${statCard(`Expenses (${monShort})`, fmtMoney(fin.expenses), `${expList.length} item${expList.length === 1 ? '' : 's'}`, 'receipt', 'slate')}
+    ${statCard('Net Profit', fmtMoney(fin.profit), fin.collected ? `${Math.round((fin.profit / fin.collected) * 100)}% margin` : '—', fin.profit >= 0 ? 'trendUp' : 'trendDown', fin.profit >= 0 ? '' : 'danger')}
   </div>
 
   <div class="tabbar">
@@ -55,17 +56,17 @@ function renderFees() {
             <div class="avatar">${esc((s.name[0] || 'S').toUpperCase())}</div>
             <div>
               <div class="name">${esc(s.name)}</div>
-              <div class="submeta">${esc(batchById(s.batchId)?.name || 'Unassigned')} · Net ${fmtMoney(f.netFee)} · Paid ${fmtMoney(f.totalPaid)} · <strong style="color:var(--rust);">Due ${fmtMoney(f.balance)}</strong>${s.deadlineDate ? ' · ' + (f.expired ? 'was due ' : 'due ') + fmtDateShort(s.deadlineDate) : ''}</div>
+              <div class="submeta">${esc(batchById(s.batchId)?.name || 'Unassigned')} · Net ${fmtMoney(f.netFee)} · Paid ${fmtMoney(f.totalPaid)} · <strong style="color:var(--danger);">Due ${fmtMoney(f.balance)}</strong>${s.deadlineDate ? ' · ' + (f.expired ? 'was due ' : 'due ') + fmtDateShort(s.deadlineDate) : ''}</div>
             </div>
           </div>
           <div class="row-actions">
             <span class="stamp ${f.status === 'partial' ? 'stamp-partial' : 'stamp-unpaid'}">${f.status}</span>
-            <button class="btn btn-amber btn-xs" data-recordpay="${s.id}">+ Record Payment</button>
-            <button class="icon-btn wa" title="WhatsApp reminder with UPI link" data-wa-student="${s.id}">◈</button>
-            ${f.latestPayment ? `<button class="icon-btn" title="Latest Receipt PDF" data-openreceipt="${s.id}:${f.latestPayment.id}">⎙</button>` : ''}
+            <button class="btn btn-primary btn-xs" data-recordpay="${s.id}">${ic('plus', 12)} Record Payment</button>
+            <button class="icon-btn wa" title="WhatsApp reminder with UPI link" data-wa-student="${s.id}">${ic('wa', 14)}</button>
+            ${f.latestPayment ? `<button class="icon-btn" title="Latest Receipt PDF" data-openreceipt="${s.id}:${f.latestPayment.id}">${ic('receipt', 14)}</button>` : ''}
           </div>
         </div>
-      `).join('') || emptyState('✓', 'No pending fees', 'Everyone is paid up for this cycle.')}
+      `).join('') || emptyState(ic('check', 26), 'No pending fees', 'Everyone is paid up for this cycle.')}
     </div>
   ` : ''}
 
@@ -82,12 +83,12 @@ function renderFees() {
           </div>
           <div class="row-actions">
             <span class="stamp stamp-paid">paid</span>
-            <button class="btn btn-ghost btn-xs" data-recordpay="${s.id}">+ Renew</button>
-            ${f.latestPayment ? `<button class="icon-btn" title="Receipt PDF" data-openreceipt="${s.id}:${f.latestPayment.id}">⎙</button>` : ''}
-            <button class="icon-btn wa" title="WhatsApp reminder" data-wa-student="${s.id}">◈</button>
+            <button class="btn btn-ghost btn-xs" data-recordpay="${s.id}">${ic('plus', 12)} Renew</button>
+            ${f.latestPayment ? `<button class="icon-btn" title="Receipt PDF" data-openreceipt="${s.id}:${f.latestPayment.id}">${ic('receipt', 14)}</button>` : ''}
+            <button class="icon-btn wa" title="WhatsApp reminder" data-wa-student="${s.id}">${ic('wa', 14)}</button>
           </div>
         </div>
-      `).join('') || emptyState('₹', 'No paid students yet', 'Record a fee payment to see students here.')}
+      `).join('') || emptyState(ic('wallet', 26), 'No paid students yet', 'Record a fee payment to see students here.')}
     </div>
   ` : ''}
 
@@ -97,19 +98,19 @@ function renderFees() {
         <thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Mode</th><th>Amount</th><th>Note</th><th style="text-align:right;">Actions</th></tr></thead>
         <tbody>
           ${txList.map((p) => `<tr>
-            <td class="mono" style="font-weight:600;">${esc(p.receiptNo || '—')}</td>
+            <td class="mono" style="font-weight:600;color:var(--ink);">${esc(p.receiptNo || '—')}</td>
             <td class="mono">${fmtDateShort(p.date)}</td>
-            <td><span style="cursor:pointer;font-weight:600;color:var(--board);" data-openstudent="${p.studentId}">${esc(p.studentName)}</span></td>
+            <td><span style="cursor:pointer;font-weight:600;color:var(--brand);" data-openstudent="${p.studentId}">${esc(p.studentName)}</span></td>
             <td><span class="pill-chip slate">${esc(p.mode || 'Cash')}</span></td>
-            <td class="mono" style="font-weight:700;color:var(--sage);">${fmtMoney(p.amount)}</td>
-            <td style="color:var(--ink-soft);font-size:12px;">${esc(p.note || '—')}</td>
+            <td class="mono" style="font-weight:600;color:var(--success);">${fmtMoney(p.amount)}</td>
+            <td style="font-size:12px;">${esc(p.note || '—')}</td>
             <td style="text-align:right;white-space:nowrap;">
               <button class="btn btn-ghost btn-xs" data-openreceipt="${p.studentId}:${p.id}">PDF</button>
               <button class="btn btn-rust btn-xs" data-delpayment="${p.studentId}:${p.id}">Void</button>
             </td>
           </tr>`).join('')}
         </tbody>
-      </table></div>` : emptyState('₹', 'No transactions yet', 'Every payment recorded will appear here with a receipt number.')}
+      </table></div>` : emptyState(ic('receipt', 26), 'No transactions yet', 'Every payment recorded will appear here with a receipt number.')}
     </div>
   ` : ''}
 
@@ -122,16 +123,16 @@ function renderFees() {
       <div class="card">
         <div class="card-title"><span>Filter Month</span></div>
         <div class="field"><label>Select Month</label><input type="month" id="expenseMonthPick" value="${ui.expenseMonth}"/></div>
-        <div class="list-row"><span class="submeta">Collected</span><strong class="mono" style="color:var(--sage);">${fmtMoney(fin.collected)}</strong></div>
-        <div class="list-row"><span class="submeta">Total Expenses</span><strong class="mono" style="color:var(--rust);">${fmtMoney(fin.expenses)}</strong></div>
-        <div class="list-row"><span class="submeta">Net Profit</span><strong class="mono" style="color:${fin.profit >= 0 ? 'var(--board)' : 'var(--rust)'};">${fmtMoney(fin.profit)}</strong></div>
-        <button class="btn btn-ghost btn-sm btn-full" id="exportExpensesCsv" style="margin-top:10px;">⭳ Export Expenses CSV</button>
+        <div class="list-row"><span class="submeta">Collected</span><strong class="mono" style="color:var(--success);">${fmtMoney(fin.collected)}</strong></div>
+        <div class="list-row"><span class="submeta">Total Expenses</span><strong class="mono" style="color:var(--danger);">${fmtMoney(fin.expenses)}</strong></div>
+        <div class="list-row"><span class="submeta">Net Profit</span><strong class="mono" style="color:${fin.profit >= 0 ? 'var(--ink)' : 'var(--danger)'};">${fmtMoney(fin.profit)}</strong></div>
+        <button class="btn btn-ghost btn-sm btn-full" id="exportExpensesCsv" style="margin-top:10px;">${ic('download', 14)} Export Expenses CSV</button>
       </div>
     </div>
     <div class="card">
       <div class="card-title">
         <span>Expenses — ${monthLabel(ui.expenseMonth)}</span>
-        <button class="btn btn-amber btn-sm" id="addExpenseBtn2">+ Add Expense</button>
+        <button class="btn btn-primary btn-sm" id="addExpenseBtn2">${ic('plus', 14)} Add Expense</button>
       </div>
       ${expList.length ? `<div class="table-wrap"><table class="data-table">
         <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead>
@@ -139,15 +140,15 @@ function renderFees() {
           ${expList.map((e) => `<tr>
             <td class="mono">${fmtDateShort(e.date)}</td>
             <td><span class="pill-chip">${esc(e.category)}</span></td>
-            <td><strong>${esc(e.title)}</strong>${e.note ? `<div style="font-size:11.5px;color:var(--ink-muted);">${esc(e.note)}</div>` : ''}</td>
-            <td class="mono" style="font-weight:700;color:var(--rust);">${fmtMoney(e.amount)}</td>
+            <td><strong style="color:var(--ink);">${esc(e.title)}</strong>${e.note ? `<div style="font-size:11.5px;color:var(--ink-muted);">${esc(e.note)}</div>` : ''}</td>
+            <td class="mono" style="font-weight:600;color:var(--danger);">${fmtMoney(e.amount)}</td>
             <td style="text-align:right;white-space:nowrap;">
-              <button class="icon-btn" data-editexpense="${e.id}" title="Edit">✎</button>
-              <button class="icon-btn danger" data-delexpense="${e.id}" title="Delete">✕</button>
+              <button class="icon-btn" data-editexpense="${e.id}" title="Edit">${ic('edit', 14)}</button>
+              <button class="icon-btn danger" data-delexpense="${e.id}" title="Delete">${ic('trash', 14)}</button>
             </td>
           </tr>`).join('')}
         </tbody>
-      </table></div>` : emptyState('₹', 'No expenses recorded', `Add rent, salaries, or bills for ${monthLabel(ui.expenseMonth)}.`)}
+      </table></div>` : emptyState(ic('receipt', 26), 'No expenses recorded', `Add rent, salaries, or bills for ${monthLabel(ui.expenseMonth)}.`)}
     </div>
   ` : ''}`;
 }
@@ -159,16 +160,16 @@ function renderAttendance() {
   <div class="topbar">
     <div><h1>Attendance</h1><div class="subtitle">Daily roll-call, holiday exclusions, heatmaps &amp; parent alerts</div></div>
     <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm" id="markHolidayBtn">☀ Mark Holiday</button>
-      <button class="btn btn-ghost btn-sm" id="exportAttCsv">⭳ Month CSV</button>
+      <button class="btn btn-ghost btn-sm" id="markHolidayBtn">${ic('sun', 14)} Mark Holiday</button>
+      <button class="btn btn-ghost btn-sm" id="exportAttCsv">${ic('download', 14)} Month CSV</button>
     </div>
   </div>
   <div class="card section-gap">
-    <div class="card-title" style="margin-bottom:8px;"><span>⏰ Scheduled Daily Report Reminder</span></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 11px;">While this tab is open, CoachingPro pops up a one-tap WhatsApp send queue at your chosen time for today's marked students.</p>
+    <div class="card-title" style="margin-bottom:8px;"><span class="ct-left"><span class="stat-ic" style="width:26px;height:26px;">${ic('clock', 14)}</span> Scheduled Daily Report Reminder</span></div>
+    <p style="font-size:12.5px;color:var(--ink-muted);margin:0 0 12px;">While this tab is open, CoachingPro opens a one-tap WhatsApp send queue at your chosen time for today's marked students.</p>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-      <label style="display:flex;align-items:center;gap:7px;font-size:13.5px;cursor:pointer;font-weight:500;">
-        <input type="checkbox" id="autoSendEnabled" ${as.enabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--sage);"/> Enable
+      <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;font-weight:500;">
+        <input type="checkbox" id="autoSendEnabled" ${as.enabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--brand);"/> Enable
       </label>
       <input type="time" id="autoSendTime" class="input-inline" value="${esc(as.time)}" style="width:auto;"/>
       <button class="btn btn-primary btn-sm" id="saveAutoSend">Save</button>
@@ -195,10 +196,10 @@ function renderAttMark() {
   return `
   <div class="card section-gap">
     <div class="field-row">
-      <div class="field"><label>Date</label><input type="date" id="attDatePick" value="${ui.attDate}"/></div>
-      <div class="field"><label>Batch</label><select id="attBatchPick">${batchOptions || '<option value="">No batches yet</option>'}</select></div>
+      <div class="field" style="margin-bottom:0;"><label>Date</label><input type="date" id="attDatePick" value="${ui.attDate}"/></div>
+      <div class="field" style="margin-bottom:0;"><label>Batch</label><select id="attBatchPick">${batchOptions || '<option value="">No batches yet</option>'}</select></div>
     </div>
-    ${hol ? `<div class="alert-banner" style="background:var(--slate-soft);border-color:rgba(90,107,124,0.3);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+    ${hol ? `<div class="list-row" style="margin-top:12px;background:var(--surface-2);border-color:var(--border-strong);">
       <span><strong>Holiday / Class Cancelled:</strong> ${esc(hol.reason)} — excluded from attendance %.</span>
       <button class="btn btn-ghost btn-xs" data-delholiday="${ui.attDate}">Remove Holiday</button>
     </div>` : ''}
@@ -208,7 +209,7 @@ function renderAttMark() {
       <div class="card-title">
         <span>${fmtDate(ui.attDate)} — ${marked}/${studs.length} marked</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-sage btn-xs" id="markAllPresentBtn" data-batch="${bId}">Mark All Present</button>
+          <button class="btn btn-sage btn-xs" id="markAllPresentBtn" data-batch="${bId}">${ic('check', 12)} Mark All Present</button>
           <button class="btn btn-ghost btn-xs" id="clearDayAttBtn" data-batch="${bId}">Clear</button>
         </div>
       </div>
@@ -228,11 +229,11 @@ function renderAttMark() {
       }).join('')}
     </div>
     <div style="margin-top:14px;display:flex;gap:9px;flex-wrap:wrap;">
-      <button class="btn btn-amber" id="sendDailyReportBtn">◈ Send Daily Report Queue</button>
-      <button class="btn btn-rust" id="sendAbsentOnlyBtn">Alert Absent Parents Only</button>
-      <button class="btn btn-ghost" id="exportAttBtn">Share Text Summary</button>
+      <button class="btn btn-primary" id="sendDailyReportBtn">${ic('wa', 14)} Send Daily Report Queue</button>
+      <button class="btn btn-rust" id="sendAbsentOnlyBtn">${ic('alert', 14)} Alert Absent Parents Only</button>
+      <button class="btn btn-ghost" id="exportAttBtn">${ic('share', 14)} Share Text Summary</button>
     </div>
-  ` : emptyState('◉', 'No students in this batch', 'Add students to this batch before marking attendance.')}`;
+  ` : emptyState(ic('users', 26), 'No students in this batch', 'Add students to this batch before marking attendance.')}`;
 }
 
 function renderAttReports() {
@@ -246,13 +247,13 @@ function renderAttReports() {
   return `
   <div class="card section-gap">
     <div class="field-row">
-      <div class="field"><label>Batch</label><select id="reportBatchPick">${batchOptions || '<option value="">No batches yet</option>'}</select></div>
-      <div class="field"><label>Month</label><input type="month" id="reportMonthPick" value="${monthKey}"/></div>
+      <div class="field" style="margin-bottom:0;"><label>Batch</label><select id="reportBatchPick">${batchOptions || '<option value="">No batches yet</option>'}</select></div>
+      <div class="field" style="margin-bottom:0;"><label>Month</label><input type="month" id="reportMonthPick" value="${monthKey}"/></div>
     </div>
   </div>
-  ${flags.length ? `<div class="alert-banner rust section-gap">
-    <h3>↘ Attendance Dropping — ${flags.length} student${flags.length === 1 ? '' : 's'}</h3>
-    ${flags.map((f) => `<div class="alert-item"><span><strong>${esc(f.name)}</strong></span><span class="mono" style="font-weight:700;color:var(--rust);">${f.priorPct !== null ? f.priorPct + '% → ' : ''}${f.recentPct}%</span></div>`).join('')}
+  ${flags.length ? `<div class="alert-banner section-gap">
+    <h3><span class="stat-ic danger" style="width:26px;height:26px;">${ic('alert', 14)}</span> Attendance Dropping — ${flags.length} student${flags.length === 1 ? '' : 's'}</h3>
+    ${flags.map((f) => `<div class="alert-item"><span><strong>${esc(f.name)}</strong></span><span class="mono" style="font-weight:600;color:var(--danger);">${f.priorPct !== null ? f.priorPct + '% → ' : ''}${f.recentPct}%</span></div>`).join('')}
   </div>` : ''}
   <div class="grid grid-2">
     <div class="card">
@@ -266,16 +267,16 @@ function renderAttReports() {
           </div>
           <span class="pct-badge ${stat.pct >= 85 ? 'pct-good' : stat.pct >= 60 ? 'pct-mid' : 'pct-low'}">${stat.pct}%</span>
         </div>`;
-      }).join('') || emptyState('◉', 'No students in this batch', '')}
+      }).join('') || emptyState(ic('users', 26), 'No students in this batch', '')}
     </div>
     <div class="card">
       <div class="card-title">Monthly Heatmap</div>
       ${renderHeatmap(bId, ui.heatYear, ui.heatMonth)}
       <div class="chart-legend" style="margin-top:12px;">
-        <span><span class="sw" style="background:var(--sage);"></span>≥85%</span>
-        <span><span class="sw" style="background:var(--amber);"></span>60–84%</span>
-        <span><span class="sw" style="background:var(--rust);"></span>&lt;60%</span>
-        <span><span class="sw" style="background:#C6D0D8;"></span>Holiday</span>
+        <span><span class="sw" style="background:#059669;"></span>≥85%</span>
+        <span><span class="sw" style="background:#F59E0B;"></span>60–84%</span>
+        <span><span class="sw" style="background:#EF4444;"></span>&lt;60%</span>
+        <span><span class="sw" style="background:#CBD5E1;"></span>Holiday</span>
       </div>
     </div>
   </div>`;
@@ -287,9 +288,9 @@ function renderHolidaysTab() {
   return `<div class="card">
     <div class="card-title">
       <span>Holidays &amp; Cancelled Classes</span>
-      <button class="btn btn-amber btn-sm" id="markHolidayBtn2">+ Add Holiday</button>
+      <button class="btn btn-primary btn-sm" id="markHolidayBtn2">${ic('plus', 14)} Add Holiday</button>
     </div>
-    <p style="font-size:12.5px;color:var(--ink-soft);margin:0 0 12px;">Marked holidays are excluded from attendance percentages, drop warnings, and displayed distinctly on the monthly heatmap.</p>
+    <p style="font-size:12.5px;color:var(--ink-muted);margin:0 0 12px;">Marked holidays are excluded from attendance percentages, drop warnings, and shown distinctly on the monthly heatmap.</p>
     ${entries.length ? entries.map(([ds, h]) => {
       const scope = (!h.batchIds || !h.batchIds.length)
         ? 'All batches'
@@ -301,7 +302,7 @@ function renderHolidaysTab() {
         </div>
         <button class="btn btn-rust btn-xs" data-delholiday="${ds}">Remove</button>
       </div>`;
-    }).join('') : emptyState('☀', 'No holidays added', 'Add festival holidays or cancelled classes to keep stats accurate.')}
+    }).join('') : emptyState(ic('sun', 26), 'No holidays added', 'Add festival holidays or cancelled classes to keep stats accurate.')}
   </div>`;
 }
 
@@ -323,23 +324,23 @@ function renderHomework() {
     return `
     <div class="topbar">
       <div>
-        <div class="back-link" id="backToHw">← All Homework</div>
+        <div class="back-link" id="backToHw">${ic('arrowLeft', 14)} All Homework</div>
         <h1>${esc(active.title)}</h1>
         <div class="subtitle">${esc(batchById(active.batchId)?.name || '')} · ${esc(active.subject || 'General')} · Due ${fmtDate(active.dueDate)}</div>
       </div>
       <div class="topbar-actions">
-        <button class="btn btn-ghost btn-sm" id="editHwBtn" data-edithw="${active.id}">✎ Edit</button>
-        <button class="btn btn-rust btn-sm" id="delHwBtn" data-delhw="${active.id}">Delete</button>
-        <button class="btn btn-amber btn-sm" id="remindPendingHwBtn">◈ Remind Pending</button>
+        <button class="btn btn-ghost btn-sm" id="editHwBtn" data-edithw="${active.id}">${ic('edit', 14)} Edit</button>
+        <button class="btn btn-rust btn-sm" id="delHwBtn" data-delhw="${active.id}">${ic('trash', 14)} Delete</button>
+        <button class="btn btn-primary btn-sm" id="remindPendingHwBtn">${ic('wa', 14)} Remind Pending</button>
       </div>
     </div>
     ${active.description ? `<div class="card section-gap"><p style="margin:0;color:var(--ink-soft);">${esc(active.description)}</p></div>` : ''}
     <div class="card">
       <div class="card-title">
         <span>Submission Status — ${doneCount}/${studs.length} done (${pct}%)</span>
-        <button class="btn btn-sage btn-xs" id="markAllHwDoneBtn">Mark All Done</button>
+        <button class="btn btn-sage btn-xs" id="markAllHwDoneBtn">${ic('check', 12)} Mark All Done</button>
       </div>
-      <div class="progress section-gap"><span style="width:${pct}%;"></span></div>
+      <div class="progress ${pct >= 80 ? 'sage' : ''} section-gap"><span style="width:${pct}%;"></span></div>
       ${studs.map((s) => {
         const st = (active.status && active.status[s.id]) || 'pending';
         return `<div class="list-row">
@@ -353,14 +354,14 @@ function renderHomework() {
             <button type="button" class="${st === 'pending' ? 'active-pending' : ''}" data-hwmark="${s.id}" data-val="pending">Pending</button>
           </div>
         </div>`;
-      }).join('') || emptyState('◉', 'No students in this batch', 'Add students to track homework.')}
+      }).join('') || emptyState(ic('users', 26), 'No students in this batch', 'Add students to track homework.')}
     </div>`;
   }
 
   return `
   <div class="topbar">
     <div><h1>Homework</h1><div class="subtitle">Assign daily work, tick submissions &amp; nudge parents on pending tasks</div></div>
-    <button class="btn btn-amber btn-sm" id="addHwBtn">+ New Assignment</button>
+    <button class="btn btn-primary btn-sm" id="addHwBtn">${ic('plus', 14)} New Assignment</button>
   </div>
   <div class="filter-bar">
     <select id="hwBatchFilter">
@@ -382,10 +383,10 @@ function renderHomework() {
         <h3>${esc(h.title)}</h3>
         <div class="meta">${esc(batchById(h.batchId)?.name || '—')} · ${esc(h.subject || 'General')}</div>
         <div class="meta">Due ${fmtDate(h.dueDate)}</div>
-        <div class="progress ${pct >= 80 ? '' : pct >= 40 ? 'amber' : 'rust'}"><span style="width:${pct}%;"></span></div>
+        <div class="progress ${pct >= 80 ? 'sage' : pct >= 40 ? '' : 'rust'}"><span style="width:${pct}%;"></span></div>
         <div class="foot-row"><span>${done}/${studs.length} done</span></div>
       </div>`;
-    }).join('') || `<div style="grid-column:1/-1;">${emptyState('▤', 'No assignments yet', 'Click "New Assignment" to track homework completion.')}</div>`}
+    }).join('') || `<div style="grid-column:1/-1;">${emptyState(ic('book', 28), 'No assignments yet', 'Click "New Assignment" to track homework completion.')}</div>`}
   </div>`;
 }
 
@@ -397,7 +398,7 @@ function renderTests() {
   return `
   <div class="topbar">
     <div><h1>Tests &amp; Analytics</h1><div class="subtitle">${list.length} test${list.length === 1 ? '' : 's'} with topic breakdowns, ranks &amp; PDF reports</div></div>
-    <button class="btn btn-amber btn-sm" id="addTestBtn">+ New Test</button>
+    <button class="btn btn-primary btn-sm" id="addTestBtn">${ic('plus', 14)} New Test</button>
   </div>
   <div class="grid grid-3">
     ${list.map((t) => {
@@ -416,7 +417,7 @@ function renderTests() {
           <span>${an.count} scored</span>
         </div>
       </div>`;
-    }).join('') || `<div style="grid-column:1/-1;">${emptyState('✎', 'No tests yet', 'Click "New Test" to add topics, enter marks, and generate PDF reports.')}</div>`}
+    }).join('') || `<div style="grid-column:1/-1;">${emptyState(ic('award', 28), 'No tests yet', 'Click "New Test" to add topics, enter marks, and generate PDF reports.')}</div>`}
   </div>`;
 }
 
@@ -430,21 +431,21 @@ function renderTestDetail(testId) {
   return `
   <div class="topbar">
     <div>
-      <div class="back-link" id="backToTests">← All Tests</div>
+      <div class="back-link" id="backToTests">${ic('arrowLeft', 14)} All Tests</div>
       <h1>${esc(t.name)}</h1>
       <div class="subtitle">${esc(batchById(t.batchId)?.name || 'Unassigned')} · ${fmtDate(t.date)} · Max ${an.maxTotal} marks</div>
     </div>
     <div class="topbar-actions">
-      <button class="btn btn-ghost btn-sm" id="exportTestCsv">⭳ CSV</button>
-      <button class="btn btn-rust btn-sm" id="delTestBtn" data-deltest="${t.id}">Delete</button>
+      <button class="btn btn-ghost btn-sm" id="exportTestCsv">${ic('download', 14)} CSV</button>
+      <button class="btn btn-rust btn-sm" id="delTestBtn" data-deltest="${t.id}">${ic('trash', 14)} Delete</button>
     </div>
   </div>
 
   <div class="grid grid-4 section-gap">
-    <div class="stat-card"><div class="stripe stripe-board"></div><div class="label">Class Average</div><div class="value">${an.count ? an.avg + '%' : '—'}</div></div>
-    <div class="stat-card"><div class="stripe stripe-sage"></div><div class="label">Highest</div><div class="value">${an.count ? an.high + '/' + an.maxTotal : '—'}</div></div>
-    <div class="stat-card"><div class="stripe stripe-rust"></div><div class="label">Lowest</div><div class="value">${an.count ? an.low + '/' + an.maxTotal : '—'}</div></div>
-    <div class="stat-card"><div class="stripe stripe-amber"></div><div class="label">Pass Rate (≥40%)</div><div class="value">${an.count ? an.passRate + '%' : '—'}</div></div>
+    ${statCard('Class Average', an.count ? an.avg + '%' : '—', '', 'award', '')}
+    ${statCard('Highest', an.count ? `${an.high}/${an.maxTotal}` : '—', '', 'trendUp', 'success')}
+    ${statCard('Lowest', an.count ? `${an.low}/${an.maxTotal}` : '—', '', 'trendDown', 'danger')}
+    ${statCard('Pass Rate (≥40%)', an.count ? an.passRate + '%' : '—', '', 'checkSquare', 'warning')}
   </div>
 
   <div class="tabbar">
@@ -468,10 +469,10 @@ function renderTestDetail(testId) {
           <div class="row-actions">
             ${pct !== null ? `<span class="pct-badge ${pct >= 80 ? 'pct-good' : pct >= 50 ? 'pct-mid' : 'pct-low'}">${pct}%</span>` : ''}
             <button class="btn btn-ghost btn-sm" data-entermarks="${s.id}">${sc ? 'Edit Marks' : 'Enter Marks'}</button>
-            ${sc ? `<button class="btn btn-amber btn-sm" data-genreport="${s.id}">PDF Report</button>` : ''}
+            ${sc ? `<button class="btn btn-primary btn-sm" data-genreport="${s.id}">${ic('receipt', 13)} Report</button>` : ''}
           </div>
         </div>`;
-      }).join('') || emptyState('◉', 'No students in this batch', 'Add students to this batch first.')}
+      }).join('') || emptyState(ic('users', 26), 'No students in this batch', 'Add students to this batch first.')}
     </div>
   ` : `
     <div class="grid grid-2">
@@ -479,23 +480,23 @@ function renderTestDetail(testId) {
         <div class="card-title">Ranked Leaderboard</div>
         ${an.entries.length ? an.entries.map((e) => `<div class="list-row">
           <div class="who">
-            <div class="avatar" style="${e.rank === 1 ? 'background:var(--amber);color:var(--board-dark);font-weight:800;' : ''}">#${e.rank}</div>
+            <div class="avatar" style="${e.rank === 1 ? 'background:var(--brand);color:#fff;' : ''}">#${e.rank}</div>
             <div><div class="name">${esc(e.name)}</div><div class="submeta mono">${e.total} / ${e.maxTotal}</div></div>
           </div>
           <span class="pct-badge ${e.pct >= 80 ? 'pct-good' : e.pct >= 50 ? 'pct-mid' : 'pct-low'}">${e.pct}%</span>
-        </div>`).join('') : emptyState('✎', 'No marks entered yet', 'Score students on the first tab to build the leaderboard.')}
+        </div>`).join('') : emptyState(ic('award', 26), 'No marks entered yet', 'Score students on the first tab to build the leaderboard.')}
       </div>
       <div style="display:grid;gap:16px;align-content:start;">
         <div class="card">
           <div class="card-title">Topic-wise Class Average</div>
-          ${an.count ? renderTopicAvgBars(an.topicStats) : emptyState('◌', 'Waiting for scores', '')}
+          ${an.count ? renderTopicAvgBars(an.topicStats) : emptyState(ic('award', 22), 'Waiting for scores', '')}
         </div>
         <div class="card">
           <div class="card-title">Recurring Weak Topics (Batch)</div>
           ${weakRecurring.length ? weakRecurring.map((w) => `<div class="list-row">
             <span><strong>${esc(w.topic)}</strong> <span class="submeta">· ${w.hits} hit${w.hits === 1 ? '' : 's'}</span></span>
             <span class="pct-badge pct-low">${w.avgPct}%</span>
-          </div>`).join('') : emptyState('✓', 'None flagged yet', '')}
+          </div>`).join('') : emptyState(ic('check', 22), 'None flagged yet', '')}
         </div>
       </div>
     </div>
