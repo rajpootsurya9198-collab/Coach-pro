@@ -31,7 +31,7 @@ function generateQrDataUrl(text, cellSize = 4, margin = 2) {
   }
 }
 
-function buildTestReportPdf(test, student, topicResults, weak, strong) {
+function buildTestReportPdf(test, student, topicResults, weak, strong, aiFeedback = '') {
   const { jsPDF } = window.jspdf;
   const a = acct();
   const b = batchById(test.batchId);
@@ -147,6 +147,25 @@ function buildTestReportPdf(test, student, topicResults, weak, strong) {
       if (y > 274) { doc.addPage(); y = 20; }
       doc.text(`• ${s.name} (${s.pct}%)`, 18, y);
       y += 6;
+    });
+  }
+
+  if (aiFeedback) {
+    if (y > 235) { doc.addPage(); y = 20; }
+    y += 4;
+    doc.setFontSize(11.5);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(79, 70, 229);
+    doc.text('Personalized 2-Week Study Plan & Parent Notes', 14, y);
+    y += 6.5;
+    doc.setFontSize(9.5);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(30, 41, 59);
+    const wrapped = doc.splitTextToSize(String(aiFeedback), pw - 28);
+    wrapped.forEach((line) => {
+      if (y > 276) { doc.addPage(); y = 20; }
+      doc.text(line, 14, y);
+      y += 5;
     });
   }
 
@@ -288,3 +307,330 @@ function buildFeeReceiptPdf(student, payment) {
 
   return doc.output('blob');
 }
+
+function buildMonthlyProgressCardPdf(studentId, ym) {
+  const { jsPDF } = window.jspdf;
+  const a = acct();
+  const s = studentById(studentId);
+  if (!a || !s) throw new Error('Student not found');
+  const b = batchById(s.batchId);
+  const targetYm = ym || monthKeyOf(todayStr());
+  const [yr, mo] = targetYm.split('-').map(Number);
+  const att = monthAttendanceStats(s.id, yr, mo - 1);
+  const overall = overallAttendanceStats(s.id);
+  const f = studentFeeSummary(s);
+  const hist = studentTestHistory(s.id);
+  const recentTests = hist.slice(-5).reverse();
+  const weakRec = recurringWeakTopics(s.id, false).slice(0, 5);
+  const batchHw = (a.homework || []).filter((h) => h.batchId === s.batchId);
+  const hwDone = batchHw.filter((h) => ((h.status && h.status[s.id]) || 'pending') === 'done').length;
+  const hwPct = batchHw.length ? Math.round((hwDone / batchHw.length) * 100) : 100;
+  const risk = (typeof computeStudentRisks === 'function')
+    ? computeStudentRisks().find((r) => r.student.id === s.id)
+    : null;
+
+  const doc = new jsPDF({ format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth();
+
+  // Header
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pw, 35, 'F');
+  doc.setFillColor(79, 70, 229);
+  doc.rect(0, 33, pw, 2.5, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(18);
+  doc.setFont(undefined, 'bold');
+  doc.text(a.name, 14, 15);
+  doc.setFontSize(9.5);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(165, 180, 252);
+  doc.text(`MONTHLY PROGRESS CARD  |  ${monthLabel(targetYm).toUpperCase()}`, 14, 24);
+  if (a.settings.phone) {
+    doc.setTextColor(203, 213, 225);
+    doc.text(a.settings.phone, pw - 14, 15, { align: 'right' });
+  }
+  doc.text(`Issued: ${fmtDate(todayStr())}`, pw - 14, 24, { align: 'right' });
+
+  // Student Card
+  let y = 46;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(14, y - 4, pw - 28, 24, 3, 3, 'FD');
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(13);
+  doc.setFont(undefined, 'bold');
+  doc.text(s.name, 20, y + 4);
+  doc.setFontSize(9.5);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Batch: ${b ? b.name : 'Unassigned'}${s.rollNo ? '  |  Roll: ' + s.rollNo : ''}${s.classLevel ? '  |  ' + s.classLevel : ''}`, 20, y + 11.5);
+  doc.text(`Parent: ${s.parentName || '—'}${s.parentWhatsapp ? '  |  Ph: ' + s.parentWhatsapp : ''}`, 20, y + 17);
+
+  if (risk) {
+    const badgeColor = risk.level === 'High Risk' ? [220, 38, 38] : risk.level === 'Watch' ? [217, 119, 6] : [5, 150, 105];
+    doc.setTextColor(badgeColor[0], badgeColor[1], badgeColor[2]);
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(10);
+    doc.text(`Status: ${risk.level}`, pw - 20, y + 6, { align: 'right' });
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Risk Score: ${risk.score}/100`, pw - 20, y + 12, { align: 'right' });
+  }
+
+  // KPI Boxes
+  y += 30;
+  const boxW = (pw - 28 - 9) / 4;
+  const kpis = [
+    { label: 'MONTH ATTENDANCE', val: att.total ? `${att.pct}%` : '—', sub: `${att.present}P / ${att.absent}A / ${att.late}L` },
+    { label: 'OVERALL ATT.', val: overall.total ? `${overall.pct}%` : '—', sub: `${overall.total} sessions` },
+    { label: 'HOMEWORK DONE', val: batchHw.length ? `${hwPct}%` : '—', sub: `${hwDone}/${batchHw.length} completed` },
+    { label: 'LATEST TEST', val: hist.length ? `${hist[hist.length - 1].pct}%` : '—', sub: hist.length ? hist[hist.length - 1].name.slice(0, 18) : 'No tests yet' }
+  ];
+  kpis.forEach((k, idx) => {
+    const x = 14 + idx * (boxW + 3);
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(x, y, boxW, 24, 2.5, 2.5, 'FD');
+    doc.setFontSize(6.8);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text(k.label, x + 4, y + 6.5);
+    doc.setFontSize(14);
+    doc.setTextColor(15, 23, 42);
+    doc.text(k.val, x + 4, y + 15.5);
+    doc.setFontSize(7.2);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(k.sub, x + 4, y + 21);
+  });
+
+  // Recent Test Scores Table
+  y += 34;
+  doc.setFontSize(11);
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('Recent Test Performance', 14, y);
+  y += 5;
+  doc.setFillColor(15, 23, 42);
+  doc.rect(14, y, pw - 28, 8.5, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(9);
+  doc.text('Test Name', 18, y + 5.7);
+  doc.text('Date', pw - 78, y + 5.7);
+  doc.text('Marks', pw - 48, y + 5.7);
+  doc.text('Score %', pw - 18, y + 5.7, { align: 'right' });
+  y += 8.5;
+
+  if (recentTests.length) {
+    recentTests.forEach((t, idx) => {
+      doc.setFillColor(idx % 2 === 0 ? 248 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 252 : 255);
+      doc.rect(14, y, pw - 28, 8.5, 'F');
+      doc.setDrawColor(226, 232, 240);
+      doc.line(14, y + 8.5, pw - 14, y + 8.5);
+      doc.setFont(undefined, 'normal');
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(t.name).slice(0, 42), 18, y + 5.8);
+      doc.text(fmtDateShort(t.date), pw - 78, y + 5.8);
+      doc.text(`${t.total}/${t.maxTotal}`, pw - 48, y + 5.8);
+      doc.setFont(undefined, 'bold');
+      doc.setTextColor(t.pct >= 80 ? 5 : t.pct < 50 ? 220 : 79, t.pct >= 80 ? 150 : t.pct < 50 ? 38 : 70, t.pct >= 80 ? 105 : t.pct < 50 ? 38 : 229);
+      doc.text(`${t.pct}%`, pw - 18, y + 5.8, { align: 'right' });
+      y += 8.5;
+    });
+  } else {
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('No test scores recorded yet for this student.', 18, y + 7);
+    y += 12;
+  }
+
+  // Recurring Weak Topics
+  y += 10;
+  doc.setFontSize(11);
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('Focus Topics for Revision', 14, y);
+  y += 6;
+  doc.setFontSize(9.5);
+  doc.setFont(undefined, 'normal');
+  if (weakRec.length) {
+    weakRec.forEach((w) => {
+      doc.setTextColor(220, 38, 38);
+      doc.text(`• ${w.topic}`, 18, y);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Average ${w.avgPct}% across ${w.hits} test(s)`, 96, y);
+      y += 6;
+    });
+  } else {
+    doc.setTextColor(5, 150, 105);
+    doc.text('• No recurring weak topics flagged — great consistency!', 18, y);
+    y += 6;
+  }
+
+  // Fee Status Snapshot (Owner mode only)
+  if (!isTeacherMode()) {
+    y += 8;
+    doc.setFillColor(238, 242, 255);
+    doc.setDrawColor(199, 210, 254);
+    doc.roundedRect(14, y, pw - 28, 22, 2.5, 2.5, 'FD');
+    doc.setFontSize(9.5);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('Fee Account Summary', 20, y + 7.5);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(51, 65, 85);
+    doc.text(`Net Fee: ${fmtMoneyPdf(f.netFee)}   |   Paid: ${fmtMoneyPdf(f.totalPaid)}   |   Balance Due: ${fmtMoneyPdf(f.balance)}`, 20, y + 15);
+    doc.setFont(undefined, 'bold');
+    doc.setTextColor(f.status === 'paid' ? 5 : f.status === 'partial' ? 217 : 220, f.status === 'paid' ? 150 : f.status === 'partial' ? 119 : 38, f.status === 'paid' ? 105 : f.status === 'partial' ? 6 : 38);
+    doc.text(f.status.toUpperCase(), pw - 20, y + 11.5, { align: 'right' });
+    y += 30;
+  } else {
+    y += 10;
+  }
+
+  // Mentor Remarks
+  doc.setFontSize(10.5);
+  doc.setFont(undefined, 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('Mentor Remarks & Recommended Next Step', 14, y);
+  y += 6;
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(14, y, pw - 28, 26, 2.5, 2.5, 'D');
+  doc.setFontSize(9.5);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(51, 65, 85);
+  const remark = risk ? `${risk.action}. ${risk.reasons.length ? 'Key signals: ' + risk.reasons.join('; ') + '.' : 'Attendance and academic progress are on track.'}` : 'Consistent effort appreciated. Keep practicing daily.';
+  doc.text(doc.splitTextToSize(remark, pw - 38), 19, y + 8);
+
+  // Signatures
+  doc.setDrawColor(203, 213, 225);
+  doc.line(18, 268, 72, 268);
+  doc.line(pw - 72, 268, pw - 18, 268);
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Parent Signature', 45, 274, { align: 'center' });
+  doc.text('Faculty / Director', pw - 45, 274, { align: 'center' });
+  doc.setTextColor(148, 163, 184);
+  doc.text(`Generated by CoachingPro on ${fmtDate(todayStr())}`, pw / 2, 285, { align: 'center' });
+
+  return doc.output('blob');
+}
+
+function buildIdCardsPdf(batchId) {
+  const { jsPDF } = window.jspdf;
+  const a = acct();
+  const b = batchById(batchId);
+  const studs = b ? studentsInBatch(batchId) : visibleStudents();
+  if (!studs.length) throw new Error('No students found to generate ID cards');
+
+  const doc = new jsPDF({ format: 'a4' });
+  const cols = 2, rows = 4;
+  const cardW = 88, cardH = 56;
+  const marginX = 12, marginY = 16;
+  const gapX = 10, gapY = 11;
+
+  studs.forEach((s, idx) => {
+    const pagePos = idx % (cols * rows);
+    if (idx > 0 && pagePos === 0) doc.addPage();
+    const col = pagePos % cols;
+    const row = Math.floor(pagePos / cols);
+    const x = marginX + col * (cardW + gapX);
+    const y = marginY + row * (cardH + gapY);
+
+    // Outer cut border
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(x, y, cardW, cardH, 3, 3, 'FD');
+
+    // Header band
+    doc.setFillColor(15, 23, 42);
+    doc.roundedRect(x, y, cardW, 14, 3, 3, 'F');
+    doc.rect(x, y + 8, cardW, 6, 'F');
+    doc.setFillColor(79, 70, 229);
+    doc.rect(x, y + 13.5, cardW, 1.5, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(9.5);
+    doc.setFont(undefined, 'bold');
+    doc.text(String(a.name).slice(0, 26), x + 4.5, y + 7);
+    doc.setFontSize(6.5);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(199, 210, 254);
+    doc.text('STUDENT IDENTITY CARD', x + 4.5, y + 11.4);
+
+    // Avatar circle with initial
+    doc.setFillColor(238, 242, 255);
+    doc.circle(x + 12, y + 27, 7.5, 'F');
+    doc.setTextColor(79, 70, 229);
+    doc.setFontSize(12);
+    doc.setFont(undefined, 'bold');
+    doc.text((s.name[0] || 'S').toUpperCase(), x + 12, y + 30, { align: 'center' });
+
+    // Student info
+    const stuBatch = batchById(s.batchId);
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(10.5);
+    doc.setFont(undefined, 'bold');
+    doc.text(String(s.name).slice(0, 20), x + 23, y + 24);
+    doc.setFontSize(7.5);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Roll: ${s.rollNo || '—'}`, x + 23, y + 29.5);
+    doc.text(`Batch: ${stuBatch ? String(stuBatch.name).slice(0, 18) : 'Unassigned'}`, x + 23, y + 34.5);
+    if (s.classLevel) doc.text(`Class: ${String(s.classLevel).slice(0, 18)}`, x + 23, y + 39.5);
+    doc.text(`Ph: ${s.parentWhatsapp || a.settings.phone || '—'}`, x + 4.5, y + 48);
+
+    // QR Code
+    const qrPayload = `CoachingPro | ${a.name} | ${s.name} | Roll:${s.rollNo || '-'} | ${stuBatch ? stuBatch.name : '-'}`;
+    const qrData = generateQrDataUrl(qrPayload, 3, 1);
+    if (qrData) {
+      doc.addImage(qrData, 'PNG', x + cardW - 22, y + 32, 18, 18);
+    }
+
+    // Footer strip
+    doc.setFillColor(248, 250, 252);
+    doc.rect(x + 0.5, y + cardH - 5.5, cardW - 1, 5, 'F');
+    doc.setFontSize(6.2);
+    doc.setTextColor(100, 116, 139);
+    doc.text(a.settings.phone ? `Centre Helpline: ${a.settings.phone}` : 'Carry this card to every class', x + 4.5, y + cardH - 2);
+  });
+
+  return doc.output('blob');
+}
+
+function buildWorksheetPdf(title, subtitle, bodyText) {
+  const { jsPDF } = window.jspdf;
+  const a = acct();
+  const doc = new jsPDF({ format: 'a4' });
+  const pw = doc.internal.pageSize.getWidth();
+
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pw, 28, 'F');
+  doc.setFillColor(79, 70, 229);
+  doc.rect(0, 26.5, pw, 2, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14);
+  doc.setFont(undefined, 'bold');
+  doc.text(String(title || 'Practice Worksheet').slice(0, 56), 14, 13);
+  doc.setFontSize(8.5);
+  doc.setFont(undefined, 'normal');
+  doc.setTextColor(199, 210, 254);
+  doc.text(`${a.name}${subtitle ? '  |  ' + subtitle : ''}`.slice(0, 90), 14, 21);
+
+  let y = 38;
+  doc.setFontSize(9.5);
+  doc.setTextColor(30, 41, 59);
+  const lines = doc.splitTextToSize(String(bodyText || ''), pw - 28);
+  lines.forEach((line) => {
+    if (y > 278) { doc.addPage(); y = 20; }
+    doc.text(line, 14, y);
+    y += 5.2;
+  });
+
+  doc.setFontSize(8);
+  doc.setTextColor(148, 163, 184);
+  doc.text(`Generated by CoachingPro on ${fmtDate(todayStr())}`, 14, 286);
+  return doc.output('blob');
+}
+

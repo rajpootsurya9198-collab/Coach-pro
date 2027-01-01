@@ -160,6 +160,7 @@ function renderAttendance() {
   <div class="topbar">
     <div><h1>Attendance</h1><div class="subtitle">Daily roll-call, holiday exclusions, heatmaps &amp; parent alerts</div></div>
     <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm" id="printRegisterBtn">${ic('printer', 14)} Print Register</button>
       <button class="btn btn-ghost btn-sm" id="markHolidayBtn">${ic('sun', 14)} Mark Holiday</button>
       <button class="btn btn-ghost btn-sm" id="exportAttCsv">${ic('download', 14)} Month CSV</button>
     </div>

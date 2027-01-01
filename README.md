@@ -1,47 +1,66 @@
-# CoachingPro — Centre Manager (v2, Testing Phase)
+# CoachingPro — Centre Manager (v4: Modern SaaS UI + AI Studio + Backend Scaffold)
 
-A fast, zero-backend coaching centre management web app built with plain HTML, Vanilla CSS, and modular JavaScript — ready for GitHub Pages and installable as an offline-capable PWA.
+A fast coaching centre management web app built with plain HTML, Vanilla CSS, and modular JavaScript — ready for GitHub Pages and installable as an offline-capable PWA, with optional **Bring-Your-Own-Key Gemini AI** and a ready-to-deploy **Cloud Run + Firebase** backend in `backend/`.
 
-## What's Included (All Zero-Backend / Local-First)
+## What's New in v4
 
-- **Dashboard & Timetable:** Daily greeting, KPI cards, Revenue vs. Expenses 6-month SVG chart, today's scheduled classes, batch syllabus progress, upcoming fee deadlines, overdue enquiry follow-ups, and dropping attendance alerts.
-- **Batches, Timetable & Syllabus:** Create/edit batches with weekly class days, timings, room, faculty assignment, default monthly fee, chapter-by-chapter syllabus checklist, and batch analytics.
-- **Students & Parent Portal Links:** Roll numbers, class/school, parent name & WhatsApp, tags, search & multi-filter, tabbed student profile, score trajectory chart, recurring weak topics, and zero-backend **read-only Parent Portal links** (`#parent=...` hash snapshots).
-- **Fee Ledger, Partial Payments, PDF Receipts & UPI QR:** Record full or partial installments with payment modes (`UPI`, `Cash`, `Bank Transfer`, `Card`), discounts, numbered PDF receipts (via `jsPDF`), scannable UPI QR codes (via `qrcode-generator`), and WhatsApp reminders.
-- **Expenses & Monthly Profit:** Track rent, salaries, electricity, material, and marketing expenses alongside collected fees with a 6-month comparison chart.
-- **Attendance & Holidays:** Daily roll-call (`Present` / `Absent` / `Late` + *Mark All Present*), holiday / cancelled class exclusions, monthly attendance heatmap, CSV export, drop warnings, and local-time scheduled WhatsApp report queue.
-- **Homework Tracker:** Create assignments per batch, mark `Done` / `Late` / `Pending`, track completion %, and nudge parents on pending work.
-- **Tests & Analytics:** Multi-topic tests with class average, highest/lowest, pass rate, ranked leaderboard, topic-wise average bars, recurring weak topics, CSV export, and branded PDF reports.
-- **Enquiries / Lead CRM:** Funnel stages (`New`, `Contacted`, `Demo Scheduled`, `Follow-Up`, `Enrolled`, `Lost`), overdue follow-up badges, WhatsApp follow-ups, and **one-click conversion to student**.
-- **Broadcast Queue:** Compose notices for all students, a specific batch, pending fees, low attendance, or active enquiries with copy/skip/next controls.
-- **Settings, Staff, Templates & Backup:** Centre branding & logo upload, UPI ID & receipt prefix, editable WhatsApp templates with **English / Hinglish / Hindi** presets, teacher directory, **Owner vs. Teacher preview mode**, full **JSON Backup Export/Import** (Replace or Merge), **CSV exports**, and a **Try Demo Centre** pre-loaded workspace.
+### Option A — Zero-Key Features (Works Today on GitHub Pages)
+- **Student Risk & Churn Radar:** Automatic 0–100 risk score per student combining low/dropping attendance, overdue or partial fees, low/dropping test scores, and pending homework — categorized into `High Risk`, `Watch`, and `Healthy` with suggested actions and WhatsApp outreach.
+- **Combined Monthly Progress Card PDF:** Single-page A4 PDF per student (attendance, overall attendance, homework completion, recent tests, recurring weak topics, fee summary, risk status, mentor remarks, and signature lines).
+- **Printable Student ID Cards PDF:** 2×4 A4 grid per batch with centre branding, student avatar badge, roll number, batch, contact phone, and QR code.
+- **Fee Installment / EMI Plans:** Split any student's remaining fee balance into 2, 3, or 4 monthly EMIs inside Student Profile → Payments, and mark individual EMIs paid to automatically generate numbered receipts.
+- **Printable A4 Monthly Attendance Register:** Landscape print-ready register showing `P` / `A` / `L` / `H` for every day of the month plus totals and attendance %.
 
-## Testing Phase Note
+### Option B — Bring-Your-Own-Key Gemini AI (No Backend Required)
+- **AI Setup:** Enter your own Gemini API key (stored **only** in browser `localStorage` under `cp_ai_config_v1` — never committed or exported in JSON backups) or point to a Cloud Run proxy URL. Supports `gemini-helium` (default) and `gemini-3.5-flash-lite` via the Gemini Interactions API (`v1beta/interactions`).
+- **Ask CoachingPro:** Chat Q&A over live centre data (with zero-key built-in local analytics fallback).
+- **Personalized Test Feedback & 2-Week Plan:** Inside Test Report PDF modal, generate parent-friendly feedback and a 2-week study plan in English, Hinglish, or Hindi — embedded straight into the PDF (with structured offline fallback).
+- **Worksheet + Answer Key Generator:** Generate printable practice worksheets and separate teacher answer keys as PDFs, or save directly into Homework.
+- **Photo OCR Scanner (Gemini Vision):** Snap or upload a handwritten attendance register or marks sheet photo, match names against your roster, preview, and apply in one click.
+- **Smart WhatsApp Copywriter:** Rewrite reminders and updates by tone (`Polite`, `Friendly`, `Firm`, `Urgent`) and language (`English`, `Hinglish`, `Hindi`) with offline fallback.
+- **Voice-to-Action Command Bar:** Speak (Web Speech API) or type natural commands (e.g. `"mark Rohan absent and record 2500 UPI payment for Diya"`), preview parsed actions, and confirm to apply (with local parser fallback).
 
-Because this build runs **without a backend**, all data is stored locally in the browser's `localStorage` under `coachingpro_data_v1` (existing v1 saves are automatically migrated). Passwords in local mode are for casual testing only — **do not rely on local storage for sensitive production credentials**. Use **Settings → Export JSON Backup** regularly while testing.
+### Option C — Production Backend Scaffold (`backend/`)
+- `backend/server.js` — Express + `@google/genai` Cloud Run AI proxy (`POST /api/ai`, `GET /healthz`), CORS allowlist, rate limiting, and optional Firebase Admin ID token verification.
+- `backend/firestore.rules` — Owner-scoped prototype Firestore security rules.
+- `backend/Dockerfile` & `backend/.env.example` — Ready for deployment to Google Cloud Run.
+
+## Core Modules (v1–v3)
+
+- **Modern Clean SaaS UI (v3):** Crisp Slate/Indigo design system (`#F8FAFC` canvas, `#FFFFFF` cards, `#E2E8F0` borders, `#4F46E5` accent), `Plus Jakarta Sans` + `Inter` + `JetBrains Mono`, and Lucide-style stroke SVG icons (`js/icons.js`).
+- **Dashboard, Batches & Syllabus, Students & Read-Only Parent Portal Links (`#parent=...`), Fees & Partial Payments with UPI QR PDF Receipts, Expenses & Monthly Profit, Attendance & Holidays Heatmap, Homework Tracker, Tests & Analytics, Enquiries CRM, Broadcast Queue, Settings/Templates/Backup, and Owner vs Teacher Preview Mode.**
 
 ## Project Structure
 
 ```text
-├── index.html          # Clean app shell & deferred CDN scripts (jsPDF, qrcode-generator)
-├── styles.css          # Design system (Chalkboard Green, Warm Paper, Amber, Sage, Rust)
+├── index.html          # App shell & deferred CDN scripts (jsPDF, qrcode-generator)
+├── styles.css          # v3 Modern Clean SaaS design system
 ├── manifest.json       # Installable PWA manifest
-├── sw.js               # Same-origin offline Service Worker
-├── icons/              # 192px, 512px, and maskable app icons
-└── js/
-    ├── store.js        # LocalStorage layer, migration, calculations, backup, demo seeder
-    ├── charts.js       # Zero-dependency SVG charts & holiday-aware heatmap
-    ├── pdf.js          # Branded Test Report PDF, Fee Receipt PDF & UPI QR generator
-    ├── views-core.js   # Login, Parent Portal, Shell, Dashboard, Batches, Students
-    ├── views-ops.js    # Fees & Expenses, Attendance, Homework, Tests & Analytics
-    ├── views-grow.js   # Enquiries CRM, Broadcast Queue, Settings & Templates
-    ├── modals.js       # Interactive modal forms & tabbed student profile
-    └── app.js          # Renderer, router, event wiring, scheduler & SW registration
+├── sw.js               # Same-origin offline Service Worker (v4.0.0)
+├── icons/              # PWA icons
+├── js/
+│   ├── icons.js        # Crisp Lucide-style SVG icon library
+│   ├── store.js        # LocalStorage layer, migration, calculations, backup, demo seeder
+│   ├── charts.js       # Zero-dependency SVG charts & holiday-aware heatmap
+│   ├── pdf.js          # Test Report, Fee Receipt, Progress Card, ID Cards & Worksheet PDFs
+│   ├── ai-studio.js    # Risk Radar, Gemini Interactions client & zero-key fallbacks
+│   ├── views-core.js   # Login, Parent Portal, Shell, Dashboard, Batches, Students
+│   ├── views-ops.js    # Fees & Expenses, Attendance, Homework, Tests & Analytics
+│   ├── views-grow.js   # Enquiries CRM, Broadcast Queue, Settings & Templates
+│   ├── views-ai.js     # AI Studio tabs & Printable Attendance Register
+│   ├── modals.js       # Interactive modal forms, EMIs, AI Test Report & Student Profile
+│   └── app.js          # Renderer, router, event wiring, scheduler & SW registration
+└── backend/            # Option C production Cloud Run + Firebase backend scaffold
+    ├── package.json
+    ├── server.js
+    ├── firestore.rules
+    ├── Dockerfile
+    ├── .env.example
+    └── README.md
 ```
 
-## Local Fixes Over v1
+## Security & Testing Notes
 
-- Persists logout (`DB.save()`) so refreshing doesn't re-authenticate.
-- Escapes `cp_last_name` in the login input attribute and updates it on sign-in.
-- Uses local calendar dates instead of UTC `toISOString().slice(0, 10)` to avoid midnight IST drift.
-- Replaces the broken `blob:` Service Worker and inline `data:` manifest with real `sw.js` and `manifest.json` files.
+- All testing-phase data lives in browser `localStorage` (`coachingpro_data_v1`).
+- BYO Gemini keys live strictly in `cp_ai_config_v1` inside your browser and are **excluded** from JSON backups.
+- For production use, deploy `backend/` to Google Cloud Run so `GEMINI_API_KEY` stays server-side behind Firebase Auth.

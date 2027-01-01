@@ -147,6 +147,9 @@ function getNavGroups() {
   const teacher = isTeacherMode();
   const pendingFees = a.students.filter((s) => computeStatus(s) !== 'paid').length;
   const openLeads = a.leads.filter((l) => !['Enrolled', 'Lost'].includes(l.status)).length;
+  const highRiskCount = (typeof computeStudentRisks === 'function')
+    ? computeStudentRisks().filter((r) => r.level === 'High Risk').length
+    : 0;
   const groups = [
     {
       label: 'Workspace',
@@ -161,7 +164,8 @@ function getNavGroups() {
       items: [
         { id: 'attendance', label: 'Attendance', ic: 'checkSquare' },
         { id: 'homework', label: 'Homework', ic: 'book' },
-        { id: 'tests', label: 'Tests', ic: 'award' }
+        { id: 'tests', label: 'Tests', ic: 'award' },
+        { id: 'ai', label: 'AI Studio', ic: 'sparkles', badge: highRiskCount || '' }
       ]
     }
   ];
@@ -285,6 +289,7 @@ function renderScreen() {
     case 'attendance': return renderAttendance();
     case 'homework': return renderHomework();
     case 'tests': return ui.activeTest ? renderTestDetail(ui.activeTest) : renderTests();
+    case 'ai': return renderAiStudio();
     case 'leads': return renderLeads();
     case 'broadcast': return renderBroadcast();
     case 'settings': return renderSettings();
@@ -496,6 +501,8 @@ function renderBatchDetail(batchId) {
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm" id="batchIdCardsBtn" data-idbatch="${b.id}">${ic('idCard', 14)} ID Cards PDF</button>
+      <button class="btn btn-ghost btn-sm" id="printRegisterBatchBtn" data-regbatch="${b.id}">${ic('printer', 14)} Print Register</button>
       ${!teacher ? `<button class="btn btn-ghost btn-sm" id="editBatchBtn" data-editbatch="${b.id}">${ic('edit', 14)} Edit Batch</button>` : ''}
       ${!teacher ? `<button class="btn btn-rust btn-sm" id="delBatchBtn" data-delbatch="${b.id}">${ic('trash', 14)} Delete</button>` : ''}
       <button class="btn btn-primary btn-sm" id="addStudentToBatch" data-batch="${b.id}">${ic('plus', 14)} Add Student</button>

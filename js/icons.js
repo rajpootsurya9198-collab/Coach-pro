@@ -1,5 +1,5 @@
 /* ============================================================
-   COACHINGPRO v3 — Crisp Stroke SVG Icon Library (Lucide style)
+   COACHINGPRO v4 — Crisp Stroke SVG Icon Library (Lucide style)
    ============================================================ */
 
 const SVG_ICONS = {
@@ -35,7 +35,14 @@ const SVG_ICONS = {
   copy: '<rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.85"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.85"/>',
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>',
   shield: '<path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>',
-  database: '<ellipse cx="12" cy="5" rx="9" ry="3" stroke="currentColor" stroke-width="1.85"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3" stroke="currentColor" stroke-width="1.85"/>'
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3" stroke="currentColor" stroke-width="1.85"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5M3 12c0 1.66 4 3 9 3s9-1.34 9-3" stroke="currentColor" stroke-width="1.85"/>',
+  sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3ZM19 3l.8 2.2L22 6l-2.2.8L19 9l-.8-2.2L16 6l2.2-.8L19 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" stroke-width="1.85"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.85"/>',
+  printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" stroke="currentColor" stroke-width="1.85"/><rect x="6" y="14" width="12" height="8" rx="1" stroke="currentColor" stroke-width="1.85"/>',
+  idCard: '<rect x="2" y="4" width="20" height="16" rx="2.5" stroke="currentColor" stroke-width="1.85"/><circle cx="8.5" cy="11" r="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 9.5h4.5M14 13.5h3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+  key: '<circle cx="8" cy="15" r="4" stroke="currentColor" stroke-width="1.85"/><path d="m11 12 9-9m-4 4 2 2m-4 0 2 2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>'
 };
 
 function ic(name, size = 16, cls = '') {

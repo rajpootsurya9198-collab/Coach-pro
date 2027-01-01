@@ -603,7 +603,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .list-row:last-child { margin-bottom: 0; }
 .list-row:hover { border-color: var(--border-strong); background: #FCFDFE; }
-.list-row .who { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+.list-row .who { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 240px; }
 .list-row .who.clickable { cursor: pointer; }
 .avatar {
   width: 36px; height: 36px; border-radius: 50%;
@@ -615,6 +615,11 @@ button, input, select, textarea { font-family: inherit; }
 .list-row .name { font-weight: 600; font-size: 13.5px; color: var(--ink); }
 .list-row .submeta { font-size: 12px; color: var(--ink-muted); margin-top: 1px; }
 .row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .list-row:has(.who) { flex-direction: column; align-items: stretch; gap: 10px; }
+  .list-row:has(.who) .who { flex: 0 0 auto; width: 100%; align-items: flex-start; }
+  .list-row:has(.who) .row-actions { width: 100%; justify-content: flex-start; }
+}
 .tags-inline { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 
 /* Alert Cards (white surface, soft icon badge, hairline rows — matches Figma) */
