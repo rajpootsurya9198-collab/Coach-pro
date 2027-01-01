@@ -42,7 +42,16 @@ const SVG_ICONS = {
   printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" stroke="currentColor" stroke-width="1.85"/><rect x="6" y="14" width="12" height="8" rx="1" stroke="currentColor" stroke-width="1.85"/>',
   idCard: '<rect x="2" y="4" width="20" height="16" rx="2.5" stroke="currentColor" stroke-width="1.85"/><circle cx="8.5" cy="11" r="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 9.5h4.5M14 13.5h3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
   key: '<circle cx="8" cy="15" r="4" stroke="currentColor" stroke-width="1.85"/><path d="m11 12 9-9m-4 4 2 2m-4 0 2 2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>',
-  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>'
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.85"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.85"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.85"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>',
+  search: '<circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.85"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1" stroke="currentColor" stroke-width="1.85"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8c-2 0-4-1-4-2.8 0-1 .8-1.7 1.8-1.7 1.4 0 2.2 2.2 2.2 4.5Zm0 0c2 0 4-1 4-2.8 0-1-.8-1.7-1.8-1.7-1.4 0-2.2 2.2-2.2 4.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+  pkg: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM12 12l8-4.5M12 12v9M12 12 4 7.5" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/><path d="M14 2v6h6M8 13h8M8 17h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.85"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.85"/><path d="M16 2v4M8 2v4M3 10h18" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/>'
 };
 
 function ic(name, size = 16, cls = '') {

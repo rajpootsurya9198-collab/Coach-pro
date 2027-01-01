@@ -23,6 +23,7 @@ function renderFees() {
     <div><h1>Fees &amp; Expenses</h1><div class="subtitle">Partial payments, receipt ledger, UPI reminders &amp; monthly profit</div></div>
     <div class="topbar-actions">
       <button class="btn btn-ghost btn-sm" id="exportFeesCsv">${ic('download', 14)} Ledger CSV</button>
+      ${a.settings.gstEnabled ? `<button class="btn btn-ghost btn-sm" id="exportGstr1Btn">${ic('fileText', 14)} GSTR-1 CSV</button>` : ''}
       <button class="btn btn-ghost btn-sm" id="addExpenseBtn">${ic('plus', 14)} Expense</button>
       ${pendingList.length ? `<button class="btn btn-primary btn-sm" id="sendAllPendingBtn">${ic('wa', 14)} Remind Pending (${pendingList.length})</button>` : ''}
     </div>
@@ -179,10 +180,11 @@ function renderAttendance() {
   </div>
   <div class="tabbar">
     <div class="tab ${ui.attTab === 'mark' ? 'active' : ''}" data-atttab="mark">Mark Attendance</div>
+    <div class="tab ${ui.attTab === 'qr' ? 'active' : ''}" data-atttab="qr">${ic('qr', 13)} Scan QR</div>
     <div class="tab ${ui.attTab === 'reports' ? 'active' : ''}" data-atttab="reports">Batch Reports &amp; Heatmap</div>
     <div class="tab ${ui.attTab === 'holidays' ? 'active' : ''}" data-atttab="holidays">Holidays (${Object.keys(acct().holidays || {}).length})</div>
   </div>
-  ${ui.attTab === 'mark' ? renderAttMark() : ui.attTab === 'reports' ? renderAttReports() : renderHolidaysTab()}`;
+  ${ui.attTab === 'mark' ? renderAttMark() : ui.attTab === 'qr' ? renderQrScanTab() : ui.attTab === 'reports' ? renderAttReports() : renderHolidaysTab()}`;
 }
 
 function renderAttMark() {

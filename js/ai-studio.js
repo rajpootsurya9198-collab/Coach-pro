@@ -122,10 +122,12 @@ function computeStudentRisks() {
     const batchHw = a.homework.filter((h) => h.batchId === s.batchId);
     const missedHw = batchHw.filter((h) => ((h.status && h.status[s.id]) || 'pending') !== 'done').length;
 
-    if (att.total >= 3 && att.pct < 65) { score += 32; reasons.push(`Low attendance (${att.pct}%)`); }
-    else if (att.total >= 3 && att.pct < 78) { score += 15; reasons.push(`Below target att (${att.pct}%)`); }
+    const onLeave = (typeof isOnApprovedLeave === 'function') && isOnApprovedLeave(s.id, todayStr());
+    if (att.total >= 3 && att.pct < 65 && !onLeave) { score += 32; reasons.push(`Low attendance (${att.pct}%)`); }
+    else if (att.total >= 3 && att.pct < 78 && !onLeave) { score += 15; reasons.push(`Below target att (${att.pct}%)`); }
+    else if (onLeave) { reasons.push('On approved leave today'); }
 
-    if (recentPct !== null && priorPct !== null && (priorPct - recentPct) >= 20) {
+    if (recentPct !== null && priorPct !== null && (priorPct - recentPct) >= 20 && !onLeave) {
       score += 24; reasons.push(`Attendance dropped ${priorPct}%→${recentPct}%`);
     }
     if (!isTeacherMode()) {
@@ -146,13 +148,15 @@ function computeStudentRisks() {
     const level = score >= 50 ? 'High Risk' : score >= 25 ? 'Watch' : 'Healthy';
     const action = f.expired && f.balance > 0
       ? 'Send polite fee reminder + call parent'
-      : (recentPct !== null && priorPct !== null && priorPct - recentPct >= 20)
-        ? 'Call parent to check recent absences'
-        : hist.length && hist[hist.length - 1].pct < 50
-          ? 'Schedule 15-min doubt revision slot'
-          : missedHw >= 2
-            ? 'Send homework checklist on WhatsApp'
-            : 'Keep up the momentum';
+      : onLeave
+        ? 'Share missed notes while on approved leave'
+        : (recentPct !== null && priorPct !== null && priorPct - recentPct >= 20)
+          ? 'Call parent to check recent absences'
+          : hist.length && hist[hist.length - 1].pct < 50
+            ? 'Schedule 15-min doubt revision slot'
+            : missedHw >= 2
+              ? 'Send homework checklist on WhatsApp'
+              : 'Keep up the momentum';
     return {
       student: s,
       batchName: batchById(s.batchId)?.name || 'Unassigned',

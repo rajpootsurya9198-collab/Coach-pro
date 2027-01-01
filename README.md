@@ -1,6 +1,19 @@
-# CoachingPro — Centre Manager (v4: Modern SaaS UI + AI Studio + Backend Scaffold)
+# CoachingPro — Centre Manager (v5: Zero-Backend Full Suite + AI Studio)
 
-A fast coaching centre management web app built with plain HTML, Vanilla CSS, and modular JavaScript — ready for GitHub Pages and installable as an offline-capable PWA, with optional **Bring-Your-Own-Key Gemini AI** and a ready-to-deploy **Cloud Run + Firebase** backend in `backend/`.
+A fast coaching centre management web app built with plain HTML, Vanilla CSS, and modular JavaScript — ready for GitHub Pages and installable as an offline-capable PWA, with optional **Bring-Your-Own-Key Gemini AI** and a deferred **Cloud Run + Firebase** backend scaffold in `backend/` (kept untouched until all frontend features are finalized).
+
+## What's New in v5 (Competitor Features — Zero Backend)
+- **QR Code Attendance Scanner (`Attendance → Scan QR`):** Scan printed Student ID Card QR codes via camera (`BarcodeDetector`) or USB/roll-number quick entry with live scan feed.
+- **Faculty Payroll & Per-Lecture Payouts (`Centre Ops → Payroll`):** Fixed monthly + per-lecture rate tracking, class logs, automatic Expense entry on payout, and **Salary Slip PDF**.
+- **Study Material & Kit Inventory (`Centre Ops → Study Kits`):** Stock tracker for books, modules, and bags with per-student Issued/Pending matrix and low-stock badges.
+- **Planned Student Leaves & Extra/Substitute Classes (`Centre Ops → Leaves & Classes`):** Approved leaves prevent false alerts in Risk Radar; extra/substitute classes have 1-tap WhatsApp notice links.
+- **Batch Notes & Lecture Links Library (`Centre Ops → Notes Library`):** Organize Drive PDFs, worksheets, and YouTube revision videos by chapter with WhatsApp sharing.
+- **Shareable Self-Grading MCQ Quiz Links (`Centre Ops → Quiz Links` & `#quiz=...`):** Zero-backend timed quizzes with instant score, explanations, and a WhatsApp result code to send back to the teacher.
+- **Certificates & Admission Form PDFs (`Centre Ops → Certificates & Forms`):** Printable Course Completion, Merit, Bonafide Certificates, and blank/pre-filled Admission Forms.
+- **Bulk Student CSV Import (`Centre Ops → CSV Import`):** Sample CSV template, live column preview, and one-click bulk import.
+- **GST Tax Invoices (`SAC 9992`) & GSTR-1 CSV:** Optional GST toggle in Settings with GSTIN, CGST/SGST or IGST receipt breakdown, and monthly GSTR-1 summary export.
+- **Sibling / Family Group Linking & Parent Call/PTM Log:** Auto-links siblings sharing a parent phone number with combined balance + consolidated family WhatsApp reminder; dated Call/PTM/Fee Promise notes inside Student Profile.
+- **Global Search (`Ctrl+K`), Today's Birthdays & `v5.0` Update Toast:** Instant jump to any student/batch/screen, 1-tap birthday WhatsApp wishes, DOB & Referral tracking, and automatic Service Worker update notifications.
 
 ## What's New in v4
 

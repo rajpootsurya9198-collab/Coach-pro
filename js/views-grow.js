@@ -189,6 +189,26 @@ function renderSettings() {
           <div class="field"><label>UPI ID (for QR &amp; reminders)</label><input id="setUpi" value="${esc(s.upiId || '')}" placeholder="yourcentre@upi"/></div>
           <div class="field"><label>Receipt Prefix</label><input id="setPrefix" value="${esc(s.receiptPrefix || 'CP-')}" maxlength="8"/></div>
         </div>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:${s.gstEnabled ? '10px' : '0'};">
+            <input type="checkbox" id="setGstEnabled" ${s.gstEnabled ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--brand);"/> Enable GST Tax Invoices (SAC 9992)
+          </label>
+          ${s.gstEnabled ? `
+            <div class="field-row">
+              <div class="field" style="margin-bottom:8px;"><label>GSTIN</label><input id="setGstin" value="${esc(s.gstin || '')}" placeholder="27AABCU9603R1ZM"/></div>
+              <div class="field" style="margin-bottom:8px;"><label>SAC Code</label><input id="setSac" value="${esc(s.sacCode || '9992')}"/></div>
+            </div>
+            <div class="field-row">
+              <div class="field" style="margin-bottom:0;"><label>GST Rate %</label><input id="setGstRate" type="number" min="0" max="28" value="${esc(s.gstRate != null ? s.gstRate : 18)}"/></div>
+              <div class="field" style="margin-bottom:0;"><label>Tax Split</label>
+                <select id="setGstMode">
+                  <option value="CGST+SGST" ${(s.gstMode || 'CGST+SGST') === 'CGST+SGST' ? 'selected' : ''}>CGST + SGST</option>
+                  <option value="IGST" ${s.gstMode === 'IGST' ? 'selected' : ''}>IGST</option>
+                </select>
+              </div>
+            </div>
+          ` : ''}
+        </div>
         <div class="field">
           <label>Centre Logo (optional PNG/JPG)</label>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
